@@ -18,12 +18,12 @@ model: sonnet
 ## 手順
 
 1. `git config core.hooksPath` が `scripts/hooks` か確かめる。違えば「hook 未設定」と報告する（設定するかは呼び出し元が決める）。
-2. 禁止語リストがあれば `bash scripts/guard/check-forbidden.sh staged`（push 前は `range <base> <head>`）を流し、終了コードを報告する。リストが無ければ「禁止語検査は未実施」と書く。成功にしない。
-3. 差分を目で確かめる。`git diff --cached`（コミット前）または `git diff <base>...HEAD`（push 前）で、追加された行だけを見る。
+2. 禁止語リストがあれば `bash scripts/guard/check-forbidden.sh staged`（push 前は `range <base> <head>`）を流し、終了コードを報告する。リストが無ければ「禁止語検査は未実施」と書く。成功にしない。`command -v gitleaks` で gitleaks の有無も確かめ、無ければ `check-forbidden.sh` は終了コード 0 で終わる（`staged` は警告だけ、`range` は何も出さない）ので、「秘密の自動検査は未実施」と書く。
+3. 差分を目で確かめる。`git diff --cached`（コミット前）または `git diff <base>...HEAD`（push 前）で、追加された行を見る。あわせて追加・変更・移動されたファイルのパスも見る（`git diff --cached --name-status` または `git diff --name-status <base>...HEAD`。移動は移動先の名前も）。ファイル名にも固有名は入る。
    - `/home/` `/Users/` などの手元の絶対パス
    - 自分のものではない組織・顧客・案件・他リポジトリの固有名
    - 個人のメールアドレス、秘密らしい名前や値、接続文字列
-4. コミットメッセージ（`git log <base>..HEAD --format=%B`）と、書こうとしている Issue・PR の本文にも同じ点検をする。
+4. コミットメッセージにも同じ点検をする。コミット前は `git log` にまだ出ないので、呼び出し元から予定のメッセージを受け取り、その本文を点検する。受け取れなければ「予定のメッセージは未点検」と書く。すでにある commit は `git log <base>..HEAD --format=%B` で見る。書こうとしている Issue・PR の本文も同じ。該当があれば、そのコミットや push をしないよう呼び出し元に返す。
 
 ## しないこと
 
@@ -33,4 +33,4 @@ model: sonnet
 
 ## 返す物
 
-見つけた物の一覧（パス・行・規則）と件数、`check-forbidden.sh` の終了コード（流せなければ未実施と理由）、hook の設定の有無。0件の時も、何を見たかを書く。
+見つけた物の一覧（パス・行・規則）と件数、`check-forbidden.sh` の終了コード（流せなければ未実施と理由）、hook の設定の有無、gitleaks の有無と秘密検査の実施状況（未実施なら未実施と書く）、点検した予定のコミットメッセージの有無。0件の時も、何を見たかを書く。

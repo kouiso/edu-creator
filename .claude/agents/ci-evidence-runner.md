@@ -20,6 +20,7 @@ model: haiku
 1. 依頼から、何が変わったかを読む。変えたファイルは `git status --short` と `git diff --stat` で確かめる。
 2. 依存を揃える: `uv sync --extra dev`。
 3. 触ったファイルに当たる検査を流す。
+   - 公開内容（変更の種類によらず必ず）: `bash scripts/guard/check-forbidden.sh tree` と `gitleaks git --no-banner --redact .`。`scripts/ci.sh full` が lint より前に流す物と同じ。禁止語リストか gitleaks が無くて流せない時は、表に「未実施」と理由を書く。lint と test の成功だけで「CI 全体が通った」と読ませない
    - Python（`educreator/` ほか）: `bash scripts/ci.sh lint`、`bash scripts/ci.sh test`
    - CI の入口（`scripts/ci.sh`・`Taskfile.yml`）を変えた時: `bash scripts/test-ci-contract.sh`
    - 教材の Markdown と course-spec: `uv run edu-creator check --spec course-spec.yaml -v`（spec が無い所では「対象なし」と書く）

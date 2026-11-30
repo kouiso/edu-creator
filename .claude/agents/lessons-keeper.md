@@ -17,7 +17,8 @@ model: sonnet
 ## 手順
 
 1. 台帳を最後まで読み、同じ失敗が既にないか、同じ category が何回目かを数える。
-2. 項目を足す。`id`（次の番号）・`date`・`source`（誰のどの指摘か）・`category`・`symptom`（何が起きたか）・`root_cause`（なぜ防げなかったか）・`enforced_by`・`test`（その対策が効くことをどう確かめるか）を埋める。同じ category が2回目になる時は、既存の項目の `enforced_by` も空のままにしない。
+2. 同じ category が2回目になる時は、先に変換先（手順 3）を決める。使える検査の ID・skill の節・CI のジョブが実在しないなら、台帳には何も足さず（足すと `lessons check` が落ちる）、「検査を足す課題」と、その課題の完了後に再開する旨を呼び出し元に返して保留にする。再開は、`edu-creator check --list` などで実在の ID を確かめられてから、手順 2 のやり直しとして行う。
+   項目を足す。`id`（次の番号）・`date`・`source`（誰のどの指摘か）・`category`・`symptom`（何が起きたか）・`root_cause`（なぜ防げなかったか）・`enforced_by`・`test`（その対策が効くことをどう確かめるか）を埋める。同じ category が2回目になる時は、既存の項目の `enforced_by` も空のままにしない。
 3. 変換先を決める。2回目以降の category は必ず `enforced_by` を入れる。
    - 機械で判定できる → 検査。`edu-creator check --list` に既にあればその ID。無ければ「検査を足す課題」として呼び出し元に返す
    - 書き手の判断が要る → `educreator/agent-skill/` の skill の規則

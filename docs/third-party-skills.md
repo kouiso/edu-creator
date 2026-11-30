@@ -1,7 +1,7 @@
 # 取り込んだ第三者の skill のライセンス
 
 `.claude/skills/` に、上流の公開リポジトリからそのまま写した skill が6つある（`skills-lock.json` に載る物。`review-pr` はこのリポジトリで書いた物なので含まない）。
-中身は書き換えない（`skills-lock.json` のハッシュが崩れるため）。更新は `npx skills@latest add` で上流の版を取り直す。
+中身は書き換えない（`skills-lock.json` のハッシュが崩れるため）。更新は、取得元と対象の skill を指定して取り直す。例: `npx skills@latest add bamboo-nova/meiseki --skill meiseki --agent claude-code --copy -y`（取得元は上の表の「上流」、`skills-lock.json` の `source` と同じ。`add` は取得元を省くと動かない）。
 
 この文書は `.claude/skills/` の外に置く。skill のフォルダに足すと、上流のままの写しではなくなるため。
 `educreator/agent-skill/` の skill が使う文章術の出典は、別に `educreator/agent-skill/material-writing/reference/attribution.md` にある。

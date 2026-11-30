@@ -1,6 +1,6 @@
 # 取り込んだ第三者の skill のライセンス
 
-`.claude/skills/` に、上流の公開リポジトリからそのまま写した skill が5つある。
+`.claude/skills/` に、上流の公開リポジトリからそのまま写した skill が6つある（`skills-lock.json` に載る物。`review-pr` はこのリポジトリで書いた物なので含まない）。
 中身は書き換えない（`skills-lock.json` のハッシュが崩れるため）。更新は `npx skills@latest add` で上流の版を取り直す。
 
 この文書は `.claude/skills/` の外に置く。skill のフォルダに足すと、上流のままの写しではなくなるため。
@@ -11,10 +11,11 @@
 | meiseki | `.claude/skills/meiseki/` | https://github.com/bamboo-nova/meiseki（`6ecbea4`） | MIT | 上流の skill フォルダに LICENSE が無いので、下に全文を書く |
 | no-ai-slop-ja | `.claude/skills/no-ai-slop-ja/` | https://github.com/53able/no-ai-slop-ja（`1773df9`） | MIT | 上流の skill フォルダに LICENSE が無いので、下に全文を書く |
 | yomiyasu | `.claude/skills/yomiyasu/` | https://github.com/nanaism/yomiyasu（`3979c75`） | MIT と、同梱の Unicode データの Unicode License v3 | `.claude/skills/yomiyasu/LICENSE`、`.claude/skills/yomiyasu/UNICODE-LICENSE.txt` |
+| prompt-engineer | `.claude/skills/prompt-engineer/` | https://github.com/Jeffallan/claude-skills（`47f0a14`、`plugin/skills/prompt-engineer/`） | MIT | 上流の skill フォルダに LICENSE が無い（SKILL.md の `license: MIT` だけ）。上流の `LICENSE` は著作権者の名前が空（`Copyright (c) 2025`）で、下に全文を書く |
 | frontend-design | `.claude/skills/frontend-design/` | https://github.com/anthropics/skills（`e4bb5d9`） | Apache-2.0 | `.claude/skills/frontend-design/LICENSE.txt` |
 | pdf | `.claude/skills/pdf/` | https://github.com/anthropics/skills（`e4bb5d9`） | Apache-2.0 | `.claude/skills/pdf/LICENSE.txt` |
 
-このリポジトリ自体のライセンスは `LICENSE`（閲覧のみ・All Rights Reserved）。上の5つには当てはまらず、それぞれの上流のライセンスに従う。
+このリポジトリ自体のライセンスは `LICENSE`（閲覧のみ・All Rights Reserved）。上の6つには当てはまらず、それぞれの上流のライセンスに従う。
 
 ## meiseki のライセンス
 
@@ -49,6 +50,34 @@ MIT License
 
 Copyright (c) 2026 Peter Yang
 Copyright (c) 2026 53able contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## prompt-engineer のライセンス
+
+上流リポジトリのルートの `LICENSE`（コミット `47f0a14` で確認）をそのまま写す。上流の表記は著作権者の名前が空で、こちらで補っていない。
+
+```text
+MIT License
+
+Copyright (c) 2025
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

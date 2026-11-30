@@ -4,6 +4,16 @@ language: "ja-JP"
 
 reviews:
   profile: "assertive"
+  path_filters:
+    # npx skills add で入れた第三者の skill 6つ。上流をそのまま置いている（版とハッシュは skills-lock.json、
+    # ライセンスは docs/third-party-skills.md）。直す先がこのリポジトリに無いのでレビュー対象から外す。
+    # このリポジトリで書いた .claude/skills/review-pr と .claude/agents/ は外さない。
+    - "!.claude/skills/meiseki/**"
+    - "!.claude/skills/yomiyasu/**"
+    - "!.claude/skills/no-ai-slop-ja/**"
+    - "!.claude/skills/frontend-design/**"
+    - "!.claude/skills/pdf/**"
+    - "!.claude/skills/prompt-engineer/**"
   high_level_summary: true
   poem: false
   auto_review:

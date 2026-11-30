@@ -69,3 +69,6 @@ output/
 *.reference.md
 .env
 .env.*
+
+# yomiyasu が作業フォルダに書く下書きの写し
+.yomiyasu/

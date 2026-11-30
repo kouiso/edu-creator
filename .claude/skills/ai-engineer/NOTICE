@@ -1,5 +1,7 @@
-This directory is a verbatim copy of skills/ai-engineer from
+This directory is a copy of skills/ai-engineer from
 https://github.com/sickn33/agentic-awesome-skills (tag v21.5.0).
+LICENSE and LICENSE-CONTENT are verbatim. In SKILL.md the body is identical
+to upstream; only the frontmatter differs (see below).
 
 Upstream licensing (see the files next to this notice):
 - LICENSE: MIT License, "Copyright (c) 2026 Antigravity User"
@@ -7,4 +9,12 @@ Upstream licensing (see the files next to this notice):
 - LICENSE-CONTENT: Creative Commons Attribution 4.0 International
   (original written, non-code content of the upstream repository)
 
-SKILL.md is unmodified.
+Changes made to SKILL.md (frontmatter only):
+- `gh skill install` added a `metadata:` block (github-path, github-pinned,
+  github-ref, github-repo, github-tree-sha) recording the origin.
+- The key order was rearranged, and the quoting of `date_added` changed
+  from ' to ".
+- The trailing blank line was removed.
+
+Sources for the upstream content:
+https://github.com/sickn33/agentic-awesome-skills/blob/v21.5.0/docs/sources/sources.md

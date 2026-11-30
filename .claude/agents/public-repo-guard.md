@@ -19,7 +19,7 @@ model: sonnet
 
 1. `git config core.hooksPath` が `scripts/hooks` か確かめる。違えば「hook 未設定」と報告する（設定するかは呼び出し元が決める）。
 2. 禁止語リストがあれば `bash scripts/guard/check-forbidden.sh staged`（push 前は `range <base> <head>`）を流し、終了コードを報告する。リストが無ければ「禁止語検査は未実施」と書く。成功にしない。`command -v gitleaks` で gitleaks の有無も確かめ、無ければ `check-forbidden.sh` は終了コード 0 で終わる（`staged` は警告だけ、`range` は何も出さない）ので、「秘密の自動検査は未実施」と書く。
-3. 差分を目で確かめる。コミット前は `git diff --cached` で追加された行を見る。push 前は、最終の差分（`git diff <base>...HEAD`）だけで済ませず、push する各コミットの差分を見る（`git log -p <base>..HEAD`、またはコミットごとの `git show`）。あるコミットで足して次のコミットで消した名前も、push すると履歴に残るため。あわせて追加・変更・移動されたファイルのパスも見る（`git diff --cached --name-status`、push 前は `git log --name-status <base>..HEAD`。移動は移動先の名前も）。ファイル名にも固有名は入る。
+3. 差分を目で確かめる。コミット前は `git diff --cached` で追加された行を見る。push 前は、最終の差分（`git diff <base>...HEAD`）だけで済ませず、push する各コミットの差分を見る（`git log -m -p <base>..HEAD`、またはコミットごとの `git show -m`。`-m` が無いと `git log` はマージコミットの差分を出さず、マージで足した名前を見落とす）。あるコミットで足して次のコミットで消した名前も、push すると履歴に残るため。あわせて追加・変更・移動されたファイルのパスも見る（`git diff --cached --name-status`、push 前は `git log -m --name-status <base>..HEAD`。移動は移動先の名前も）。ファイル名にも固有名は入る。
    - `/home/` `/Users/` などの手元の絶対パス
    - 自分のものではない組織・顧客・案件・他リポジトリの固有名
    - 個人のメールアドレス、秘密らしい名前や値、接続文字列

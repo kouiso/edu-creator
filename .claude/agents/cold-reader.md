@@ -13,7 +13,7 @@ model: opus
 - `educreator/judge.py`: 5つの次元（clarity・accessibility・engagement・actionability・self_containment）と、読み手に与える指示。ファイルの外を読ませず、前の Day は本文が前提にしている範囲だけで判断させる
 - `legacy/skills/beginner-review/SKILL.md`: 初心者は「知らない」「失敗する」「質問できない」が前提、という見方と、専門用語・段階性などの観点
 - `.coderabbit.yaml` の `material/**/*.md`: 難易度の急上昇、重要概念に例があるか、コードだけ貼って説明がないか
-- `educreator/agent-skill/curriculum-quality-gate/SKILL.md`: 検査と採点は別の仕事。冷えた読み手の採点は `edu-creator judge run` が回す
+- `educreator/agent-skill/curriculum-quality-gate/SKILL.md`: 検査と採点は別の仕事。冷えた読み手の採点は `edu-creator judge run` が回す（この agent の定義を書いた時の根拠で、実行中に読む物ではない）
 
 ## 手順
 

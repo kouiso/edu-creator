@@ -17,7 +17,7 @@ model: sonnet
 ## 手順
 
 1. 台帳を最後まで読み、同じ失敗が既にないか、同じ category が何回目かを数える。
-2. 項目を足す。`id`（次の番号）・`date`・`source`（誰のどの指摘か）・`category`・`symptom`（何が起きたか）・`root_cause`（なぜ防げなかったか）・`enforced_by`・`test`（その対策が効くことをどう確かめるか）を埋める。
+2. 項目を足す。`id`（次の番号）・`date`・`source`（誰のどの指摘か）・`category`・`symptom`（何が起きたか）・`root_cause`（なぜ防げなかったか）・`enforced_by`・`test`（その対策が効くことをどう確かめるか）を埋める。同じ category が2回目になる時は、既存の項目の `enforced_by` も空のままにしない。
 3. 変換先を決める。2回目以降の category は必ず `enforced_by` を入れる。
    - 機械で判定できる → 検査。`edu-creator check --list` に既にあればその ID。無ければ「検査を足す課題」として呼び出し元に返す
    - 書き手の判断が要る → `educreator/agent-skill/` の skill の規則
@@ -28,7 +28,7 @@ model: sonnet
 
 - `enforced_by` に、実在しない検査の ID や skill の節を書かない。書く前に `edu-creator check --list` と該当ファイルで実在を確かめる。
 - 検査・skill・CI の本体はこの仕事では変えない。足すべき物は、課題として呼び出し元に返す。
-- 台帳の既存の項目を書き換えない。訂正は新しい項目で書く。
+- 既存の項目の `symptom`・`root_cause`・`source` は書き換えない。ただし同じ category が2回目になった時は、1回目の項目にも `enforced_by` を足す（`check_lessons` が、その category の全項目に求めるため）。
 - 公開リポジトリなので、顧客・案件・他のリポジトリの固有名や手元の絶対パスを書かない（`AGENTS.md` の「参照情報の取り扱い」）。
 
 ## 返す物

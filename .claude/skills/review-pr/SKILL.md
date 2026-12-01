@@ -87,7 +87,12 @@ Origin: 2026-08-10 — example-org/example-web#3193 で `MODE: PENDING` と宣�
 - Codex へ渡す時は、このモード判定の節を prompt に**そのまま貼る**（レビューは Devin へ渡さん、kouiso 2026-11-10）。
   Codex は `.claude/skills/` を自動で読まんので、貼らんと READ-ONLY が効かん。
   貼る範囲は「## モード判定」から「### 配布」の直前まで。
-- 公開リポジトリでは Devin Review（devin-ai-integration の bot。走っていなければ PR に「/devin review」とコメントして起動する）を全 PR に使う。指摘はマージ前に直すか、返信で答える。レビュー担当は Devin Review の指摘を入力として読み、自分の判断は自分で書く。2d の Codex 相互レビューは公開リポジトリでも必須のまま残し、Devin Review の指摘は 2d とは別の補助の入力として読む（kouiso 2026-11-30「公開リポジトリはDevinReviewをガンガン使ってください」）。
+- 公開リポジトリでは Devin Review（devin-ai-integration の bot）を全 PR に使う（kouiso 2026-11-30「公開リポジトリはDevinReviewをガンガン使ってください」）。
+  - 起動: 今の head に Devin Review が走っていなければ、PR を出した人か監督が PR に「/devin review」とコメントして起動する。レビュー担当は起動コメントを打たない。
+  - READ-ONLY モード（`pending` なし）: 投稿せず、今の head に Devin Review が無いことと、起動を依頼する相手（PR を出した人か監督）を帳票に書く。
+  - 結果待ち: 起動済みで指摘がまだ出ていない時は、帳票に「Devin Review 未完了」と書く。結果が出たら取り直す。
+  - 指摘への対応: マージ前に直すか、返信で答える。
+  - 入力としての扱い: レビュー担当は Devin Review の指摘を入力として読み、自分の判断は自分で書く。2d の Codex 相互レビューは公開リポジトリでも必須のまま残し、Devin Review の指摘は 2d とは別の補助の入力として読む。
 
 Origin: 2026-07-30 kouiso 「review-pr なら投稿しない。pending という引数がつくと draft 投稿する
 ための今回のフローが走るというのは維持して欲しいです（codex でも cc どのアカウントでも

@@ -1,6 +1,6 @@
 # 日本語の全角記号（（）、：など）は意図した表記なので、紛らわしい文字の警告は外す
 # ruff: noqa: RUF001, RUF002, RUF003
-"""workflow からの入口: `PYTHONPATH=scripts python3 -m repobot <content|form|heading|triage>`。
+"""workflow からの入口: `PYTHONPATH=scripts python3 -m repobot <content|triage>`。
 
 GitHub が渡すイベント（GITHUB_EVENT_NAME / GITHUB_EVENT_PATH）を読む。
 PR の外から来たコードは取り出さず、イベントの JSON と API だけを使う。
@@ -14,7 +14,7 @@ import os
 import sys
 from typing import Any
 
-from repobot import content, form, heading, triage
+from repobot import content, triage
 from repobot.api import (
     BOT_LOGIN,
     GitHub,
@@ -27,7 +27,6 @@ from repobot.api import (
 # 公開内容チェックで見ない書き手（AI のエージェントなど他のボットは見る）
 SKIP_CONTENT_AUTHORS = frozenset({"dependabot[bot]"})
 CONTENT_MARKER = "<!-- repobot:public-content:{key} -->"
-FORM_MARKER = "<!-- repobot:format -->"
 
 
 def _log(msg: str) -> None:
@@ -123,50 +122,6 @@ def run_content(event_name: str, event: dict[str, Any], client: Any, env: dict[s
     return 1 if hits else 0
 
 
-def run_form(event_name: str, event: dict[str, Any], client: Any, env: dict[str, str]) -> int:
-    if event_name == "issues":
-        item, kind = event["issue"], "issue"
-        reason = form.skip_issue(item)
-        missing = [] if reason else form.check_issue(item.get("body"))
-    elif event_name in ("pull_request", "pull_request_target"):
-        item, kind = event["pull_request"], "PR"
-        reason = form.skip_pr(item)
-        missing = [] if reason else form.check_pr(item.get("body"))
-    else:
-        _log(f"対象外のイベント: {event_name}")
-        return 0
-    if reason:
-        _log(f"検査しない: {reason}")
-        return 0
-    try:
-        action = upsert_comment(
-            client, item["number"], FORM_MARKER, form.report(kind, missing), bool(missing)
-        )
-        _log(f"コメント: {action}")
-    except GitHubError as e:
-        _log(f"::warning::コメントを書けませんでした（{e.status}）")
-    for m in missing:
-        _log(f"::error::書き方チェック: {m}")
-    return 1 if missing else 0
-
-
-def run_heading(event_name: str, event: dict[str, Any], client: Any, env: dict[str, str]) -> int:
-    if event_name != "issues":
-        return 0
-    issue = event["issue"]
-    path = f"/repos/{client.repo}/issues/{issue['number']}"
-    # 作られた直後に書き直された分を消さないよう、最新の本文を取り直してから直す
-    latest = client.request("GET", path) or {}
-    before = latest.get("body", issue.get("body")) or ""
-    after = heading.fix(before)
-    if after == before:
-        _log("見出しの直しは不要")
-        return 0
-    client.request("PATCH", path, {"body": after})
-    _log("見出しを1段浅くしました")
-    return 0
-
-
 def run_triage(event_name: str, event: dict[str, Any], client: Any, env: dict[str, str]) -> int:
     if event_name not in ("pull_request", "pull_request_target"):
         return 0
@@ -196,7 +151,7 @@ def run_triage(event_name: str, event: dict[str, Any], client: Any, env: dict[st
     return 0
 
 
-COMMANDS = {"content": run_content, "form": run_form, "heading": run_heading, "triage": run_triage}
+COMMANDS = {"content": run_content, "triage": run_triage}
 
 
 def main(argv: list[str], env: dict[str, str] | None = None, client: Any = None) -> int:

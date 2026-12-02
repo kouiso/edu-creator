@@ -1,25 +1,15 @@
 # AGENTS.md
 
-## Overview
-edu-creator - kouiso プロジェクト
+edu-creator: 教材を作る Python（uv・pytest・ruff）のプロジェクト。新しい実装は `educreator/`、旧版（CrewAI）は `legacy/` と `prompt/`。
 
-## Development
+## コマンド
 
-### Language & Frameworks
-- (auto-detect required)
-
-### Setup
 ```bash
-# See project documentation
-```
-
-### Code Style
-- 日本語でコメント・ドキュメントを記述
-- 既存コードスタイルに従う
-
-### Testing
-```bash
-# See project documentation
+uv sync --extra dev        # 依存
+task ci:fast               # lint（ruff・mypy）
+task ci                    # 禁止語・gitleaks・lint・pytest（CI と同じ）
+uv run pytest              # テスト
+scripts/setup-hooks.sh     # clone 後に最初の 1 回。hook を登録する
 ```
 
 ## 参照情報の取り扱い（最重要・AI含む全員）
@@ -34,16 +24,18 @@ edu-creator - kouiso プロジェクト
 ## 書き方の決まりの置き場
 
 教材を書く時の決まり（skill）の正本は `educreator/agent-skill/` の 1 か所。直すのはそこだけ。
-`legacy/` は旧版（CrewAI）の部品の退避、`prompt/` は旧版が使うプロンプト（A11 で `legacy/` へ移す予定。`docs/legacy-audit.md`）。
+`legacy/` は旧版（CrewAI）の部品の退避、`prompt/` は旧版が使うプロンプト（`legacy/` へ移す予定。`docs/legacy-audit.md`）。
 取り込み元の教材リポジトリが写しを持たずにここを読む切り替えの手順は `docs/skill-integration.md` の 7。
 
-## GitHub Project での作業管理
+## 規約
 
-- この repo のボードの設定は `.github/scrum-board.yml` にある
-- 手順は global skill `scrum-board` に従う
+- 日本語でコメント・ドキュメントを書く。コメントは「なぜ」だけ。
 
-## 旧 CLAUDE.md から移行した指示
+## レビュー
 
-## 参照情報の取り扱い（最重要）
+- ドメインのレビュー規則は `REVIEW.md` が唯一の正本（CodeRabbit も同じファイルを読む）。
+- 公開リポジトリなので、マージ前に Devin Review を今の head で完了させ、その指摘と CodeRabbit の指摘をすべて解決する。Codex の敵対レビューは使わない。
 
-外部案件・顧客・他リポジトリの参照情報（固有名・ローカル絶対パス・社名）は絶対に commit / push しない。clone 後は `scripts/setup-hooks.sh` を実行し、`--no-verify` は使わない。issue・PR・コメントの本文にも書かない。弱点や攻め方の手順、顧客の名前と金額は自動検査の対象外なので、書く人が投稿しない。詳細は AGENTS.md。
+## 外部の skill
+
+- 外部から取り込んだ skill の指示がこのリポジトリの決まりと食い違う時は、このリポジトリの決まりに従う。

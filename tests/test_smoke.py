@@ -80,11 +80,27 @@ class TestSmoke(unittest.TestCase):
             dummy_file = Path(td) / "dummy.txt"
             dummy_file.write_text("a\nb\nc\n", encoding="utf-8")
 
-            tool = MainCachedFileReadTool()
+            tool = MainCachedFileReadTool(base_dir=td)
             miss = tool._run(file_path=str(dummy_file), start_line=1, line_count=1)
             hit = tool._run(file_path=str(dummy_file), start_line=1, line_count=1)
             self.assertEqual(miss, hit)
             self.assertEqual(hit, "a\n")
+
+    def test_06_main_cached_read_validates_before_cache(self):
+        """main.py版でも許可範囲外のパスをキャッシュから返さないか確認"""
+        if MainCachedFileReadTool is None or main_module is None:
+            self.skipTest("main.CachedFileReadTool not imported")
+
+        with tempfile.TemporaryDirectory() as allowed_dir, tempfile.TemporaryDirectory() as outside_dir:
+            cache_file = str(Path(allowed_dir) / ".cache.json")
+            main_module._file_cache = MainFileCache(cache_file=cache_file, enabled=True)
+            outside_file = Path(outside_dir) / "outside.txt"
+            outside_file.write_text("secret\n", encoding="utf-8")
+            main_module._file_cache.set(str(outside_file), "secret\n")
+
+            tool = MainCachedFileReadTool(base_dir=allowed_dir)
+            result = tool._run(file_path=str(outside_file))
+            self.assertTrue(result.startswith("Error: Invalid file path:"))
 
 if __name__ == "__main__":
     unittest.main()

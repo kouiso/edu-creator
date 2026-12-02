@@ -145,10 +145,10 @@ def create_agents(config: dict[str, Any], repo_root: Path):
     # ツール（ファイル読み込みはキャッシュ版を使用）
     scout_tools = [
         DirectoryReadTool(directory=str(src_dir)),
-        CachedFileReadTool(),
+        CachedFileReadTool(base_dir=str(repo_root)),
     ]
-    scribe_tools = [CachedFileReadTool()]
-    commander_tools = [CachedFileReadTool()]
+    scribe_tools = [CachedFileReadTool(base_dir=str(repo_root))]
+    commander_tools = [CachedFileReadTool(base_dir=str(repo_root))]
 
     # --- Agent 1: Commander ---
     # Prompt imported from prompt/agent/commander.py

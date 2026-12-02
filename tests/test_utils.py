@@ -114,7 +114,7 @@ class TestUtils(unittest.TestCase):
             dummy_file = Path(td) / "dummy.txt"
             dummy_file.write_text("a\nb\nc\n", encoding="utf-8")
 
-            tool = CachedFileReadTool()
+            tool = CachedFileReadTool(base_dir=td)
             miss = tool._run(file_path=str(dummy_file), start_line=1, line_count=1)
             hit = tool._run(file_path=str(dummy_file), start_line=1, line_count=1)
             self.assertEqual(miss, hit)
@@ -127,10 +127,24 @@ class TestUtils(unittest.TestCase):
             dummy_file = Path(td) / "dummy.txt"
             dummy_file.write_text("a\nb\nc\n", encoding="utf-8")
 
-            tool = CachedFileReadTool()
+            tool = CachedFileReadTool(base_dir=td)
             tool._run(file_path=str(dummy_file))
             result = tool._run(file_path=str(dummy_file), start_line=100, line_count=1)
             self.assertTrue(result.startswith("Error:"))
+
+    def test_cached_read_validates_before_cache(self):
+        with tempfile.TemporaryDirectory() as allowed_dir, tempfile.TemporaryDirectory() as outside_dir:
+            cache_file = str(Path(allowed_dir) / ".cache.json")
+            init_cache(cache_file=cache_file, enabled=True)
+            outside_file = Path(outside_dir) / "outside.txt"
+            outside_file.write_text("secret\n", encoding="utf-8")
+            cache = get_cache()
+            self.assertIsNotNone(cache)
+            cache.set(str(outside_file), "secret\n")
+
+            tool = CachedFileReadTool(base_dir=allowed_dir)
+            result = tool._run(file_path=str(outside_file))
+            self.assertTrue(result.startswith("Error: Invalid file path:"))
 
 if __name__ == "__main__":
     unittest.main()

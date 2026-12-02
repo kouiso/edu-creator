@@ -310,6 +310,24 @@ class CachedFileReadTool(FileReadTool):
     This avoids cache key complexity while still providing performance benefits.
     """
 
+    def __init__(
+        self,
+        file_path: str | None = None,
+        base_dir: str | None = None,
+        encoding: str = "utf-8",
+        **kwargs: Any,
+    ) -> None:
+        # 旧版はリポジトリ外の実行ディレクトリからでも対象リポジトリを読む必要がある。
+        # crewai-tools 1.x の既定は実行ディレクトリに閉じるため、対象リポジトリを許可範囲にする。
+        if base_dir is None and _repo_root is not None:
+            base_dir = str(_repo_root)
+        super().__init__(
+            file_path=file_path,
+            base_dir=base_dir,
+            encoding=encoding,
+            **kwargs,
+        )
+
     def _normalize_args(
         self,
         file_path: Any = None,
@@ -364,16 +382,6 @@ class CachedFileReadTool(FileReadTool):
             return value[0] if value else None
         return value
 
-    def _resolve_path(self, file_path: str) -> str:
-        """Resolve relative paths against repository root."""
-        global _repo_root
-        path = Path(file_path)
-        if path.is_absolute():
-            return str(path)
-        if _repo_root:
-            return str(_repo_root / file_path)
-        return str(Path(file_path).resolve())
-
     def _run(
         self,
         file_path: Any = None,
@@ -392,8 +400,16 @@ class CachedFileReadTool(FileReadTool):
         if not file_path:
             raise ValueError("file_path must be provided")
 
-        # 相対パスを解決
-        resolved_path = self._resolve_path(file_path)
+        # crewai-tools 1.x の読み込み範囲制限をキャッシュより先に通す。
+        # 範囲外のパスをキャッシュ済み内容だけで返す抜け道を残さないため。
+        try:
+            resolved_path = self._resolve_path(file_path)
+        except ValueError:
+            return super()._run(
+                file_path=file_path,
+                start_line=start_line,
+                line_count=line_count,
+            )
 
         # キャッシュが有効かつ存在する場合
         if _file_cache and _file_cache.enabled:
@@ -749,10 +765,10 @@ def create_agents(config: dict[str, Any], repo_root: Path):
     # Tools (use cached version for file reading with repo root awareness)
     scout_tools = [
         DirectoryReadTool(directory=str(src_dir)),
-        CachedFileReadTool(),
+        CachedFileReadTool(base_dir=str(repo_root)),
     ]
-    scribe_tools = [CachedFileReadTool()]
-    review_tools = [CachedFileReadTool()]
+    scribe_tools = [CachedFileReadTool(base_dir=str(repo_root))]
+    review_tools = [CachedFileReadTool(base_dir=str(repo_root))]
 
     # ==========================================================================
     # 🎯 JUDGMENT LAYER (GPT-5.2) - 判断層

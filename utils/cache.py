@@ -211,9 +211,20 @@ class CachedFileReadTool(FileReadTool):
         if not file_path:
             raise ValueError("file_path must be provided")
 
+        # crewai-tools 1.x の読み込み範囲制限をキャッシュより先に通す。
+        # 範囲外のパスをキャッシュ済み内容だけで返す抜け道を残さないため。
+        try:
+            resolved_path = self._resolve_path(file_path)
+        except ValueError:
+            return super()._run(
+                file_path=file_path,
+                start_line=start_line,
+                line_count=line_count,
+            )
+
         # キャッシュが有効かつ存在する場合
         if _file_cache and _file_cache.enabled:
-            cached_content = _file_cache.get(file_path)
+            cached_content = _file_cache.get(resolved_path)
             if cached_content is not None:
                 if start_line or line_count:
                     lines = cached_content.splitlines(keepends=True)
@@ -227,7 +238,7 @@ class CachedFileReadTool(FileReadTool):
 
         # キャッシュミス → 実際にファイルを読む
         content = super()._run(
-            file_path=file_path,
+            file_path=resolved_path,
             start_line=start_line,
             line_count=line_count,
         )
@@ -235,9 +246,9 @@ class CachedFileReadTool(FileReadTool):
         # キャッシュに保存
         if _file_cache and _file_cache.enabled:
             if start_line != 1 or line_count is not None:
-                full_content = super()._run(file_path=file_path, start_line=1, line_count=None)
-                _file_cache.set(file_path, full_content)
+                full_content = super()._run(file_path=resolved_path, start_line=1, line_count=None)
+                _file_cache.set(resolved_path, full_content)
             else:
-                _file_cache.set(file_path, content)
+                _file_cache.set(resolved_path, content)
 
         return content

@@ -12,7 +12,7 @@ keywords = ["ai", "education", "crewai", "tutorial", "generator"]
 
 dependencies = [
     "crewai[google-genai]>=0.28.0",
-    "crewai-tools>=0.4.0",
+    "crewai-tools>=1.15.8",
     "langchain-openai>=0.1.0",
     "langchain-google-genai>=1.0.0",
     "python-dotenv>=1.0.0",

@@ -235,88 +235,6 @@ def test_content_ignores_other_events():
     assert cli.run_content("push", {}, FakeGitHub(), {}) == 0
 
 
-# ---- 書き方チェック ----
-
-GOOD_ISSUE = (
-    "## 背景\na\n## 今どこまで\nb\n## 次にやること\nc\n## 誰の判断待ち\nd\n## 完了条件\n- [ ] e\n"
-)
-
-
-def test_form_red_then_green_updates_the_same_comment():
-    gh = FakeGitHub()
-    assert cli.run_form("issues", issue_event("## 背景\na"), gh, {}) == 1
-    [(method, _, body)] = gh.writes()
-    assert method == "POST" and body["body"].startswith(cli.FORM_MARKER)
-
-    gh2 = FakeGitHub(comments=[bot_comment(8, body["body"])])
-    assert cli.run_form("issues", issue_event(GOOD_ISSUE, action="edited"), gh2, {}) == 0
-    [(method, path, body2)] = gh2.writes()
-    assert (method, path) == ("PATCH", f"/repos/{REPO}/issues/comments/8")
-    assert "書き方チェック: OK" in body2["body"]
-
-
-def test_form_same_result_does_not_repost():
-    gh = FakeGitHub()
-    cli.run_form("issues", issue_event("## 背景\na"), gh, {})
-    posted = gh.writes()[0][2]["body"]
-    gh2 = FakeGitHub(comments=[bot_comment(8, posted)])
-    assert cli.run_form("issues", issue_event("## 背景\na", action="edited"), gh2, {}) == 1
-    assert gh2.writes() == []
-
-
-def test_form_green_without_previous_comment_posts_nothing():
-    gh = FakeGitHub()
-    assert cli.run_form("issues", issue_event(GOOD_ISSUE), gh, {}) == 0
-    assert gh.writes() == []
-
-
-def test_form_pr_red_and_green():
-    gh = FakeGitHub()
-    assert cli.run_form("pull_request_target", pr_event("## 概要\nx"), gh, {}) == 1
-    good = "## 概要\nx\n## 変更内容\n- y\n## 関連Issue\nRefs #6\n"
-    assert cli.run_form("pull_request_target", pr_event(good), FakeGitHub(), {}) == 0
-
-
-@pytest.mark.parametrize(
-    "event_name, event",
-    [
-        ("pull_request_target", pr_event("", draft=True)),
-        ("pull_request_target", pr_event("", login="dependabot[bot]")),
-        ("issues", issue_event("", login="github-actions[bot]")),
-        ("issues", issue_event("", labels=[{"name": "alert"}])),
-        ("issues", issue_event("", title="[SBI] 分解")),
-        ("push", {}),
-    ],
-)
-def test_form_skips_excluded(event_name, event):
-    gh = FakeGitHub()
-    assert cli.run_form(event_name, event, gh, {}) == 0
-    assert gh.calls == []
-
-
-# ---- 見出し修正 ----
-
-
-def test_heading_patches_only_when_changed():
-    gh = FakeGitHub()
-    assert cli.run_heading("issues", issue_event("### 背景\na"), gh, {}) == 0
-    assert gh.writes() == [("PATCH", f"/repos/{REPO}/issues/5", {"body": "## 背景\na"})]
-    gh2 = FakeGitHub()
-    assert cli.run_heading("issues", issue_event("## 背景\na"), gh2, {}) == 0
-    assert gh2.writes() == []
-    gh3 = FakeGitHub()
-    assert cli.run_heading("pull_request_target", pr_event("### x"), gh3, {}) == 0
-    assert gh3.calls == []
-
-
-def test_heading_uses_latest_body_so_quick_edits_are_kept():
-    gh = FakeGitHub(issue={"body": "### 背景\n直後に書き足した"})
-    assert cli.run_heading("issues", issue_event("### 背景\n最初の本文"), gh, {}) == 0
-    assert gh.writes() == [
-        ("PATCH", f"/repos/{REPO}/issues/5", {"body": "## 背景\n直後に書き足した"})
-    ]
-
-
 # ---- 担当者とラベル ----
 
 
@@ -440,8 +358,7 @@ def test_main_reads_event_file(tmp_path):
     path.write_text(json.dumps(issue_event("### 背景\na")), encoding="utf-8")
     env = {"GITHUB_EVENT_PATH": str(path), "GITHUB_EVENT_NAME": "issues", "GITHUB_REPOSITORY": REPO}
     gh = FakeGitHub()
-    assert cli.main(["heading"], env=env, client=gh) == 0
-    assert gh.writes()[0][0] == "PATCH"
+    assert cli.main(["content"], env=env, client=gh) == 0
     assert cli.main([], env=env, client=gh) == 2
     assert cli.main(["unknown"], env=env, client=gh) == 2
 
@@ -469,8 +386,6 @@ def test_module_runs_as_script(tmp_path):
 WORKFLOWS = ROOT / ".github" / "workflows"
 REPOBOT_WORKFLOWS = {
     "public-content-check.yml": "content",
-    "issue-pr-format-check.yml": "form",
-    "issue-heading-fix.yml": "heading",
     "pr-triage.yml": "triage",
 }
 
@@ -516,8 +431,6 @@ def test_workflow_triggers_cover_the_issue_scope():
         "pull_request_review_comment",
         "pull_request_review",
     }
-    assert set(on("issue-pr-format-check.yml")) == {"issues", "pull_request_target"}
-    assert on("issue-heading-fix.yml") == {"issues": {"types": ["opened"]}}
     # push（synchronize）では動かさない。人が外したラベルを付け直さないため
     assert set(on("pr-triage.yml")["pull_request_target"]["types"]) == {"opened", "reopened"}
     group = load("public-content-check.yml")["concurrency"]["group"]
@@ -605,25 +518,6 @@ def test_auto_merge_branch_and_author_filter_behaviour(tmp_path):
     # 安全性の更新・major の個別 PR はまとめ PR ではないので、何も呼ばない
     assert go("dependabot/uv/requests-2.32.4") == ""
     assert go("dependabot/uv/minor-patch") == ""
-
-
-def test_issue_form_requires_the_five_sections():
-    with open(ROOT / ".github" / "ISSUE_TEMPLATE" / "request.yml", encoding="utf-8") as f:
-        tpl = yaml.safe_load(f)
-    fields = [b for b in tpl["body"] if b["type"] == "textarea"]
-    assert [b["attributes"]["label"] for b in fields] == list(cli.form.ISSUE_SECTIONS)
-    assert all(b["validations"]["required"] for b in fields)
-
-
-def test_sbi_issue_form_is_kept_because_repo_forms_replace_the_org_defaults():
-    # リポに ISSUE_TEMPLATE があると組織の既定フォームは全部使われなくなる。
-    # [SBI] は書き方チェックの対象外にしているので、画面から作れるよう組織のものをここにも置く。
-    with open(ROOT / ".github" / "ISSUE_TEMPLATE" / "sbi.yml", encoding="utf-8") as f:
-        tpl = yaml.safe_load(f)
-    assert "SBI" in tpl["name"]
-    fields = [b for b in tpl["body"] if b["type"] == "textarea"]
-    assert fields
-    assert not any(b.get("validations", {}).get("required") for b in fields)  # 本文は空でよい
 
 
 # ---- 本物の HTTP クライアント（手元の偽サーバに向ける） ----

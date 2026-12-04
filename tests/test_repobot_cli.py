@@ -414,6 +414,18 @@ def test_repobot_workflows_run_only_default_branch_code(name, command):
         assert all("${{" not in r for r in runs)
 
 
+def test_ci_dependabot_guard_compares_from_merge_base():
+    run = next(
+        step["run"]
+        for step in load("ci.yml")["jobs"]["quality"]["steps"]
+        if step.get("name") == "Forbidden-reference guard"
+    )
+    # 二点比較だと Dependabot のブランチを作った後に develop へ入った変更まで
+    # 依存ファイル以外の差分として数える。三点比較で分岐点からの差分だけを見る。
+    assert 'git diff --name-only "${BASE_SHA}...${HEAD_SHA}"' in run
+    assert 'git diff --name-only "$BASE_SHA" "$HEAD_SHA"' not in run
+
+
 def test_workflow_permissions_are_minimal():
     for name in REPOBOT_WORKFLOWS:
         perms = load(name)["permissions"]

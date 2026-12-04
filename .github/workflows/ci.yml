@@ -54,7 +54,7 @@ jobs:
           if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
             echo "PR の差分を特定できないため禁止語スキャンを外せません"; exit 1
           fi
-          others="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -vxF -e uv.lock -e pyproject.toml || true)"
+          others="$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" | grep -vxF -e uv.lock -e pyproject.toml || true)"
           if [ -n "$others" ]; then
             printf '依存ファイル以外の差分があるため禁止語スキャンを外せません:\n%s\n' "$others"; exit 1
           fi

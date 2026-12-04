@@ -6,6 +6,7 @@ GitHub には繋がず、偽の API（FakeGitHub）で呼び出しを記録し�
 """
 
 import json
+import os
 import shutil
 import sys
 import threading
@@ -414,16 +415,76 @@ def test_repobot_workflows_run_only_default_branch_code(name, command):
         assert all("${{" not in r for r in runs)
 
 
-def test_ci_dependabot_guard_compares_from_merge_base():
+def test_ci_dependabot_guard_allows_base_only_changes_and_rejects_head_changes(tmp_path):
+    import subprocess
+
     run = next(
         step["run"]
         for step in load("ci.yml")["jobs"]["quality"]["steps"]
         if step.get("name") == "Forbidden-reference guard"
     )
-    # 二点比較だと Dependabot のブランチを作った後に develop へ入った変更まで
-    # 依存ファイル以外の差分として数える。三点比較で分岐点からの差分だけを見る。
-    assert 'git diff --name-only "${BASE_SHA}...${HEAD_SHA}"' in run
-    assert 'git diff --name-only "$BASE_SHA" "$HEAD_SHA"' not in run
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=repo, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "-q", "-b", "develop")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "test")
+    (repo / "uv.lock").write_text("base\n", encoding="utf-8")
+    git("add", "uv.lock")
+    git("commit", "-qm", "base")
+    git("checkout", "-qb", "dependabot/uv/minor-patch-test")
+    (repo / "uv.lock").write_text("dependency update\n", encoding="utf-8")
+    git("commit", "-qam", "dependency update")
+    good_head = git("rev-parse", "HEAD")
+
+    git("checkout", "-q", "develop")
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("base side only\n", encoding="utf-8")
+    git("add", "src/app.py")
+    git("commit", "-qm", "advance develop")
+    base_now = git("rev-parse", "HEAD")
+
+    env = os.environ.copy()
+    env.update(
+        {
+            "FORBIDDEN_PATTERNS": "",
+            "ACTOR": "dependabot[bot]",
+            "HEAD_REF": "dependabot/uv/minor-patch-test",
+            "BASE_SHA": base_now,
+        }
+    )
+
+    # develop 側だけが進んだ場合は、base 側の src/app.py を Dependabot の差分と誤認しない。
+    # 三点比較を二点比較へ戻すと、この成功側が失敗に変わる。
+    ok = subprocess.run(
+        ["bash", "-c", run],
+        cwd=repo,
+        env={**env, "HEAD_SHA": good_head},
+        capture_output=True,
+        text=True,
+    )
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+
+    git("checkout", "-q", "dependabot/uv/minor-patch-test")
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("head side change\n", encoding="utf-8")
+    git("add", "src/app.py")
+    git("commit", "-qm", "non dependency change")
+    bad_head = git("rev-parse", "HEAD")
+    ng = subprocess.run(
+        ["bash", "-c", run],
+        cwd=repo,
+        env={**env, "HEAD_SHA": bad_head},
+        capture_output=True,
+        text=True,
+    )
+    assert ng.returncode == 1
+    assert "src/app.py" in ng.stdout
 
 
 def test_workflow_permissions_are_minimal():

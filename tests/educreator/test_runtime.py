@@ -391,12 +391,27 @@ def test_default_probe_uses_the_runtimes_own_executable(private_tmp):
         ClaudeCodeRuntime(executable=exe).build_command(_skill_req(private_tmp))
 
 
-def test_ai_engineer_is_not_loaded_as_runtime_skill():
-    """ai-engineer は開発者向けで、教材を書く実行へ配布する skill ではない。"""
+def _developer_skills() -> set[str]:
     root = Path(__file__).resolve().parents[2]
-    assert (root / ".claude" / "skills" / "ai-engineer" / "SKILL.md").is_file()
-    assert root / "educreator" / "agent-skill" == skill.SKILL_DIR
-    assert "ai-engineer" not in skill.available_skills()
+    return {p.name for p in (root / ".claude" / "skills").iterdir() if (p / "SKILL.md").is_file()}
+
+
+def test_developer_skills_are_not_runtime_skills(private_tmp):
+    """.claude/skills の開発者向け skill（ai-engineer など）は、教材を書く実行へ配布しない。"""
+    root = Path(__file__).resolve().parents[2]
+    developer = _developer_skills()
+    # 比べる相手が空だと、交わりが無いことは何も言わない
+    assert developer
+    assert skill.SKILL_DIR.resolve() == (root / "educreator" / "agent-skill").resolve()
+    runtime = skill.available_skills()
+    assert runtime
+    assert developer.isdisjoint(runtime)
+    # 配布される中身（Claude Code に読ませる plugin）でも確かめる
+    plugin = skill.stage_plugin(runtime, private_tmp / "guarded")
+    staged = {p.name for p in (plugin / "skills").iterdir()}
+    assert staged == set(runtime)
+    assert developer.isdisjoint(staged)
+    assert not (plugin / "skills" / "ai-engineer").exists()
 
 
 def test_source_digest_ignores_cache(tmp_path, monkeypatch):

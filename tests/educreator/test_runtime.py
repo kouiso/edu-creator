@@ -391,6 +391,14 @@ def test_default_probe_uses_the_runtimes_own_executable(private_tmp):
         ClaudeCodeRuntime(executable=exe).build_command(_skill_req(private_tmp))
 
 
+def test_ai_engineer_is_not_loaded_as_runtime_skill():
+    """ai-engineer は開発者向けで、教材を書く実行へ配布する skill ではない。"""
+    root = Path(__file__).resolve().parents[2]
+    assert (root / ".claude" / "skills" / "ai-engineer" / "SKILL.md").is_file()
+    assert root / "educreator" / "agent-skill" == skill.SKILL_DIR
+    assert "ai-engineer" not in skill.available_skills()
+
+
 def test_source_digest_ignores_cache(tmp_path, monkeypatch):
     root = tmp_path / "sk"
     (root / "demo" / "hook").mkdir(parents=True)

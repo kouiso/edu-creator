@@ -12,7 +12,7 @@ description: 今のブランチから PR を作る・PR 本文を書く・PR を
 1. **対象を固定する**: `gh` には `-R kouiso/edu-creator` を必ず付ける。ブランチ名が `develop` なら止める。
 2. **最新化する**: `git fetch origin --prune`。`git rev-list --count HEAD..origin/develop` が 0 でなければ `origin/develop` を `git merge` で取り込む。rebase と force push はしない。証跡は取り込んだ後のコードで撮る。上流が遅れていれば上流も取り込む。
 3. **材料を集める**（並列でよい）: `git log origin/develop..HEAD --oneline`、`git diff origin/develop..HEAD --stat`、`.github/pull_request_template.md`。
-4. **Issue と繋ぐ**: 番号はブランチ名の `#<番号>` と依頼元から取る。SBI の最後の PR だけ `Closes #<SBI>`。途中の PR と PBI は `Refs #<番号>`。別リポジトリは `owner/repo#番号`。何も閉じない PR は `No-Close: 理由` と書き、`Refs #<番号>` を添える。番号が決まらなければ空の `Closes #` のまま出さず、依頼者に聞く。公開リポジトリなので、本文に秘密・顧客名・個人のメールアドレスを書かない。
+4. **Issue と繋ぐ**: 番号はブランチ名の `#<番号>` と依頼元から取る。SBI を片付ける PR は `Closes #<SBI>`。PBI は PR で閉じず `Refs #<番号>`。別リポジトリは `owner/repo#番号`。No-Close・KEEP OPEN は使わない。SBI を閉じられない事情があるなら、SBI の切り方か PR の中身が足りない合図なので、確かめも同じ PR の中で済ませる。番号が決まらなければ空の `Closes #` のまま出さず、依頼者に聞く。公開リポジトリなので、本文に秘密・顧客名・個人のメールアドレスを書かない。
 5. **本文を書く**: テンプレの見出しを全部、順番どおりに使う。勝手な見出しを足さない。書くことが無い見出しは消さず「なし」と書く。各見出しの下のコメントが求める物だけを書く。結論を先に、1 行に 1 つ。見える本文は 700 字以内に収め、詳細は `<details>` に入れる。
 6. **証跡を貼る**: 実際に動かした手順・結果・出力（コマンドの出力・スクショ・動画）を貼る。見た目や出力が変わる変更は Before と After を並べる。動かしていない物を「確認済み」と書かない。動かせなかった物は理由と回収先を書く。動かせなかった物は、理由と回収する Issue を本文に書く。
 7. **手元で検査する**: `task ci`（禁止語・gitleaks・lint・pytest。手元の速い版は `task ci:fast`） を PR の head で回し、数字を本文に書く。失敗したまま出さない。変えた経路のテストを足した・直したかを確かめる。

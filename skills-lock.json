@@ -9,6 +9,30 @@
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
       "installMode": "copy"
     },
+    "llm-application-architecture": {
+      "source": "swadhinbiswas/SKILLS",
+      "commit": "4498d6dff1a196ea7a6a516df9f9daeb92476518",
+      "sourceType": "github",
+      "skillPath": "skills/ai/llm-application-architecture/SKILL.md",
+      "computedHash": "57e57ca31b5aa5aa848faa4412e60a60853b6d842e9ffda90af57ccb77eb2875",
+      "installMode": "copy"
+    },
+    "llm-as-a-judge": {
+      "source": "maragudk/evals-skills",
+      "commit": "cb4ff15894ccb9e727974700624143293a905e15",
+      "sourceType": "github",
+      "skillPath": "skills/llm-as-a-judge/SKILL.md",
+      "computedHash": "c9bccdd859e6f99176f56a6f6ad27435eba32345cc11206b33b8adf3b221056e",
+      "installMode": "copy"
+    },
+    "llm-evaluation": {
+      "source": "swadhinbiswas/SKILLS",
+      "commit": "4498d6dff1a196ea7a6a516df9f9daeb92476518",
+      "sourceType": "github",
+      "skillPath": "skills/ai/llm-evaluation/SKILL.md",
+      "computedHash": "a70a82f1a52ec6cda91db4d615f5a4902bafd77f13044f9fdf3bd6caeac69a5b",
+      "installMode": "copy"
+    },
     "meiseki": {
       "source": "bamboo-nova/meiseki",
       "commit": "6ecbea4bfaf0474f21f6b243bfe316396a12419c",

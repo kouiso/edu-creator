@@ -486,7 +486,7 @@ wheels = [
 
 [[package]]
 name = "crewai"
-version = "1.15.45"
+version = "1.15.50"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -522,9 +522,9 @@ dependencies = [
     { name = "tomli" },
     { name = "tomli-w" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cd/0c/c8d134ff43021984ce508731c1f6c710bcd4a635cbb4be493e292bf6e7ca/crewai-1.15.45.tar.gz", hash = "sha256:15d8d680b6a2190ffade4757a1e163eccbf0b53145f03e901e1f9d49ba26117f", size = 8569650, upload-time = "2026-11-24T03:55:34.822Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/61/98/801149c2ec9504510c8232ac559d216567ac16622f14182687a3c75dc970/crewai-1.15.50.tar.gz", hash = "sha256:60d49a0840d8c3020fd7d10e5860d5c2ea71051e589a1d5fbe5ace534d107b94", size = 8668548, upload-time = "2026-12-04T22:04:41.587Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a0/d7/21f58b3f5683d33451f70882152c3f424560837faac93c9fec79f65cba00/crewai-1.15.45-py3-none-any.whl", hash = "sha256:1ca8e9355b011406492af26dc8d8abbeb88a7ad3758463e8d1c4a16799282202", size = 1560708, upload-time = "2026-11-24T03:55:32.427Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/f0/f9a31dd1024d87657deb6f14f66f0f98e88b610702f97c61905ac50eec2a/crewai-1.15.50-py3-none-any.whl", hash = "sha256:3a469212ed704ecb417ee55660c61b8c57337aeab7ce8ea0c6b645866343e80f", size = 1596246, upload-time = "2026-12-04T22:04:39.49Z" },
 ]
 
 [package.optional-dependencies]
@@ -534,7 +534,7 @@ google-genai = [
 
 [[package]]
 name = "crewai-cli"
-version = "1.15.45"
+version = "1.15.50"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "appdirs" },
@@ -554,14 +554,14 @@ dependencies = [
     { name = "tomli-w" },
     { name = "uv" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/94/73/1d7e5e1656658f471d1d7eb0daa3f7c4c6601473e3b6484f3ab09f4789c1/crewai_cli-1.15.45.tar.gz", hash = "sha256:2c3d1d2abe801a1bbbf231b1075a11b2edfc4dc2bca0d6c0f07e50190b4d0fd0", size = 471203, upload-time = "2026-11-24T03:55:38.54Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/dd/462e3ac9a8de681ed9b9e2694546a2dd93de32a75a144124fa9579370a23/crewai_cli-1.15.50.tar.gz", hash = "sha256:0ea65c8c919ad07e94af680898f1596c65eafa39d273fd584142f3b49cf6cd61", size = 498237, upload-time = "2026-12-04T22:04:44.915Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ed/c1/441bddada26548b6311dbc5493c0836151a04b47b4a2dec7a45cef7e45bb/crewai_cli-1.15.45-py3-none-any.whl", hash = "sha256:3a0233a26cc1b7ab75074f4a599a3645f0ef548473f9edef62e30a6a45cb7c70", size = 297840, upload-time = "2026-11-24T03:55:36.92Z" },
+    { url = "https://files.pythonhosted.org/packages/07/4c/cae2c62351adc070c74453221fad3d606d5b06d781a563b19bed35b96000/crewai_cli-1.15.50-py3-none-any.whl", hash = "sha256:497d5cb78a005021f62978a8e1058412d3d82b01fc85a219f2e7f55a014b4c28", size = 304361, upload-time = "2026-12-04T22:04:43.568Z" },
 ]
 
 [[package]]
 name = "crewai-core"
-version = "1.15.45"
+version = "1.15.50"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "appdirs" },
@@ -577,14 +577,14 @@ dependencies = [
     { name = "rich" },
     { name = "tomli" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0b/3d/a213c73aaaa11d1d2e40d61a05ea50911b26d36392c390d9714e93bde846/crewai_core-1.15.45.tar.gz", hash = "sha256:73f7f6c4d1b8933f968d009cfc78decdd107f5e3912b70fa5e9be2f0404c45eb", size = 1308034, upload-time = "2026-11-24T03:55:42.215Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fe/c7/09ed31a5fcc810cc7c38f39497efce6f6e8707012bc4c078452b1453487d/crewai_core-1.15.50.tar.gz", hash = "sha256:6e9b9daff88161b807aec67e43dc83ab1f2490595626e01aa65012a6843a3b6d", size = 1325942, upload-time = "2026-12-04T22:04:47.317Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b8/b3/ea092c3a71757a31891fddc9de1cb8705603b23191e92bcfc3417a86622c/crewai_core-1.15.45-py3-none-any.whl", hash = "sha256:27e6da46e7049e893385606103f87feebeb483eb3abdf3dfb28e85208602c4cf", size = 1313262, upload-time = "2026-11-24T03:55:40.101Z" },
+    { url = "https://files.pythonhosted.org/packages/df/40/d22f21760010df7882e3652dd6792ea987fd6a90c0146ec646b9d2273cfb/crewai_core-1.15.50-py3-none-any.whl", hash = "sha256:a4de39fb1ff82811be498534b33f9eaf2986720fa81f264e6cb2f9a97c79f1de", size = 1324273, upload-time = "2026-12-04T22:04:45.852Z" },
 ]
 
 [[package]]
 name = "crewai-tools"
-version = "1.15.45"
+version = "1.15.50"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -599,9 +599,9 @@ dependencies = [
     { name = "tiktoken", version = "0.12.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
     { name = "youtube-transcript-api" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/41/4a/df93b602c453963ace751bbee577ca1ba2f2a7c490c2b8728f267a2d3d5a/crewai_tools-1.15.45.tar.gz", hash = "sha256:0f3f73342eb8f624359f6c315b69684b383ae749d0c611d9e1c1882d519ca91f", size = 1070096, upload-time = "2026-11-24T03:55:47.998Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/05/4286c63e8c6f2c1838742fd41391a39d1ceae2ff7b89df6b1d3c69feb117/crewai_tools-1.15.50.tar.gz", hash = "sha256:65ec4c3ddbc7a5ac1b375157802be860253dc45279c68867c28f5ea1d06db5ac", size = 1084158, upload-time = "2026-12-04T22:04:52.334Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/f2/9e9b45b6bd6fa1fe47be6771158a78e6180c06468eee9f59f03945476ad8/crewai_tools-1.15.45-py3-none-any.whl", hash = "sha256:afbf0cdc018c90db5c7e6e022d6491ca7c9011a88aceeadd94d7f0b0a8674977", size = 871235, upload-time = "2026-11-24T03:55:46.16Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/57/4297041745235fcbeaa4c9b5bbe0b541bd5e20e6109e2612a09c02b4fbd6/crewai_tools-1.15.50-py3-none-any.whl", hash = "sha256:ea460251d07785a433acdfd1a8b360b3e97a103624d64be9bd6c5f5620b26e68", size = 876901, upload-time = "2026-12-04T22:04:50.838Z" },
 ]
 
 [[package]]
@@ -1571,12 +1571,13 @@ wheels = [
 
 [[package]]
 name = "langchain-core"
-version = "1.8.4"
+version = "1.9.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
     { name = "httpx" },
     { name = "jsonpatch" },
+    { name = "jsonpointer" },
     { name = "langchain-protocol" },
     { name = "langsmith" },
     { name = "packaging" },
@@ -1586,9 +1587,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "uuid-utils" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/75/ba/281e953ec491deda5c9ef8633b47647c41836c6b6fe1395e9d99567dbb44/langchain_core-1.8.4.tar.gz", hash = "sha256:af8976d6df0b3338dc7c830ebf1c505c0fc05a0e3eb564f4901ed7546a418ab6", size = 1025230, upload-time = "2026-11-19T22:35:43.367Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/5f/436d99f6a6b38abce39308821252a64a84266850b549b6a4ec909c211005/langchain_core-1.9.3.tar.gz", hash = "sha256:a92523cb5010380be076003aab4c08639a420197c9a4a76e120b08d4c5a5dcd6", size = 1040210, upload-time = "2026-12-09T19:29:50.715Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/16/6d/35b048329e70492ca0d7561431627ac3b7da1a2dedc99870ca188902529c/langchain_core-1.8.4-py3-none-any.whl", hash = "sha256:5755dee8f8b0c709cd22436dea3689c74a3f6e9dc4251590797dcd66bcd1ef67", size = 591065, upload-time = "2026-11-19T22:35:41.819Z" },
+    { url = "https://files.pythonhosted.org/packages/80/b6/d5f77d203011283bfb97ff6fd6c5b9f986a0bb6fa753eb0f976c57e39bbb/langchain_core-1.9.3-py3-none-any.whl", hash = "sha256:50793cb59df4c466f0542c0be211f6461f0d49c033f35530003b89145ac3663a", size = 597253, upload-time = "2026-12-09T19:29:48.97Z" },
 ]
 
 [[package]]
@@ -1608,7 +1609,7 @@ wheels = [
 
 [[package]]
 name = "langchain-openai"
-version = "1.8.5"
+version = "1.8.7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -1617,9 +1618,9 @@ dependencies = [
     { name = "tiktoken", version = "0.8.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
     { name = "tiktoken", version = "0.12.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fa/6e/a3ff2ffaeea59532616f34e7f64c863c42ac5cb618d5bc867201700c29c3/langchain_openai-1.8.5.tar.gz", hash = "sha256:53f2612f61290edc115712a887e384dac9984783689d2e2b4ca7fbc75c1e0e64", size = 2812903, upload-time = "2026-11-19T23:16:07.496Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/d7/335ecc0cb65d32c0cf7b2f75c0138f4eda1fc276398c35dd85e43b1d150d/langchain_openai-1.8.7.tar.gz", hash = "sha256:9752a8045c27446676f5758e1e5d4b97f6602a88e1797e690c545d53cebbda49", size = 2815161, upload-time = "2026-12-04T21:18:32.043Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/de/cc/8bad1420ab5ad396f3c5ea7d4aabbd45b31a84aeb27bc7122756a5c55026/langchain_openai-1.8.5-py3-none-any.whl", hash = "sha256:e5bc9d1da58231496caf2e09c42c5ed21ddc8bb4e2427300c8e8a7b1a8372bf1", size = 158006, upload-time = "2026-11-19T23:16:06.374Z" },
+    { url = "https://files.pythonhosted.org/packages/36/39/2f49153b75af1dffa812d2c1023c43c535d859253da75f1bbee885c85baa/langchain_openai-1.8.7-py3-none-any.whl", hash = "sha256:2aaf551f7372a7d17eabe0bcd41319e716085e6150a86bd5e01fc5f5d0ffbc27", size = 158927, upload-time = "2026-12-04T21:18:30.814Z" },
 ]
 
 [[package]]

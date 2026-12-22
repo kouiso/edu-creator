@@ -519,6 +519,8 @@ def test_renovate_config_matches_the_issue():
     # 公開から3日たっていない版は待つ。同時に開く PR は2本まで
     assert cfg["minimumReleaseAge"] == "3 days"
     assert cfg["prConcurrentLimit"] == 2
+    # 脆弱性の修正は月1回の枠の外で即時に出る。旧 Dependabot の運用（手動でマージ）を守るため自動マージしない
+    assert cfg["vulnerabilityAlerts"] == {"automerge": False}
     # 軽い更新（minor・patch）だけを1本にまとめて自動マージする。major は別の PR で手動
     assert cfg["packageRules"] == [
         {"matchUpdateTypes": ["minor", "patch"], "groupName": "minor-patch", "automerge": True}

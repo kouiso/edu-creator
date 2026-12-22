@@ -6,6 +6,7 @@
   "enabledManagers": ["pep621"],
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 2,
+  "vulnerabilityAlerts": { "automerge": false },
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch"],

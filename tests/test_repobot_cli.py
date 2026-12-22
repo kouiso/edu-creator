@@ -7,7 +7,6 @@ GitHub には繋がず、偽の API（FakeGitHub）で呼び出しを記録し�
 
 import json
 import os
-import shutil
 import sys
 import threading
 import urllib.parse
@@ -198,10 +197,11 @@ def test_outsider_comment_with_marker_is_never_edited():
     assert (method, path) == ("POST", f"/repos/{REPO}/issues/5/comments")
 
 
-def test_content_skips_only_dependabot_written_bodies():
+@pytest.mark.parametrize("bot", ["dependabot[bot]", "renovate[bot]"])
+def test_content_skips_only_dependency_bot_written_bodies(bot):
     gh = FakeGitHub()
-    dep = pr_event(f"release notes by {FAKE_MAIL}", login="dependabot[bot]")
-    dep["sender"] = {"login": "dependabot[bot]", "type": "Bot"}
+    dep = pr_event(f"release notes by {FAKE_MAIL}", login=bot)
+    dep["sender"] = {"login": bot, "type": "Bot"}
     assert cli.run_content("pull_request_target", dep, gh, {}) == 0
     assert gh.calls == []
     assert cli.run_content("pull_request_target", pr_event(FAKE_MAIL), gh, {}) == 1
@@ -510,87 +510,21 @@ def test_workflow_triggers_cover_the_issue_scope():
     assert "github.event.comment.id" in group and "github.event.review.id" in group
 
 
-def test_dependabot_config_matches_the_issue():
-    with open(ROOT / ".github" / "dependabot.yml", encoding="utf-8") as f:
-        cfg = yaml.safe_load(f)
-    assert cfg["version"] == 2
-    # 同時に開く PR の上限は項目ごとに数えられるので、項目は1つに限る（合計2本まで）
-    assert [u["package-ecosystem"] for u in cfg["updates"]] == ["uv"]
-    for u in cfg["updates"]:
-        assert u["schedule"] == {"interval": "monthly", "time": "09:00", "timezone": "Asia/Tokyo"}
-        assert u["cooldown"] == {"default-days": 3}
-        assert u["open-pull-requests-limit"] == 2
-        assert u["groups"]["minor-patch"] == {
-            "applies-to": "version-updates",
-            "update-types": ["minor", "patch"],
-        }
-
-
-def test_auto_merge_waits_for_ci_and_only_grouped_minor_patch():
-    wf = load("dependabot-auto-merge.yml")
-    # CI が終わってから動く（必須の検査が無いリポでも、CI の前にマージされない）
-    assert wf[True] == {"workflow_run": {"workflows": ["CI"], "types": ["completed"]}}
-    job = wf["jobs"]["merge"]
-    for cond in (
-        "github.event.workflow_run.conclusion == 'success'",
-        "github.event.workflow_run.actor.login == 'dependabot[bot]'",
-        "github.event.workflow_run.event == 'pull_request'",
-        "head_repository.full_name == github.repository",
-    ):
-        assert cond in job["if"]
-    [step] = job["steps"]
-    assert "uses" not in step  # PR のコードを取り出さない
-    run = step["run"]
-    assert "${{" not in run
-    assert "dependabot/uv/minor-patch-*) ;;" in run
-    assert '--match-head-commit "$SHA"' in run
-
-
-FAKE_GH_SCRIPT = """#!/bin/sh
-echo "gh $*" >> "$LOG"
-if [ "$1" = pr ] && [ "$2" = list ]; then
-  while [ $# -gt 0 ]; do
-    if [ "$1" = --jq ]; then printf '%s' "$PRS" | jq -r "$2"; exit 0; fi
-    shift
-  done
-fi
-exit 0
-"""
-
-
-@pytest.mark.skipif(shutil.which("jq") is None, reason="jq が無い環境")
-def test_auto_merge_branch_and_author_filter_behaviour(tmp_path):
-    import subprocess
-
-    run = load("dependabot-auto-merge.yml")["jobs"]["merge"]["steps"][0]["run"]
-    fake = tmp_path / "gh"
-    fake.write_text(FAKE_GH_SCRIPT)
-    fake.chmod(0o755)
-    log = tmp_path / "log"
-    dependabot = json.dumps([{"number": 12, "author": {"login": "app/dependabot", "is_bot": True}}])
-    someone = json.dumps([{"number": 13, "author": {"login": "mallory", "is_bot": False}}])
-
-    def go(branch, prs=dependabot):
-        log.write_text("")
-        env = {
-            "PATH": f"{tmp_path}:/usr/bin:/bin",
-            "LOG": str(log),
-            "PRS": prs,
-            "REPO": REPO,
-            "BRANCH": branch,
-            "SHA": "abc",
-        }
-        res = subprocess.run(["bash", "-e", "-c", run], env=env, capture_output=True, text=True)
-        assert res.returncode == 0, res.stderr
-        return log.read_text()
-
-    merged = go("dependabot/uv/minor-patch-1a2b3c")
-    assert "gh pr merge 12 --repo owner/repo --squash --match-head-commit abc" in merged
-    # 同じ名前のブランチでも、Dependabot 以外が開いた PR はマージしない
-    assert "pr merge" not in go("dependabot/uv/minor-patch-1a2b3c", prs=someone)
-    # 安全性の更新・major の個別 PR はまとめ PR ではないので、何も呼ばない
-    assert go("dependabot/uv/requests-2.32.4") == ""
-    assert go("dependabot/uv/minor-patch") == ""
+def test_renovate_config_matches_the_issue():
+    cfg = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+    # Python の依存（uv.lock と pyproject.toml）だけを、月初の朝9時前（日本時間）に見る
+    assert cfg["enabledManagers"] == ["pep621"]
+    assert cfg["timezone"] == "Asia/Tokyo"
+    assert cfg["schedule"] == ["before 9am on the first day of the month"]
+    # 公開から3日たっていない版は待つ。同時に開く PR は2本まで
+    assert cfg["minimumReleaseAge"] == "3 days"
+    assert cfg["prConcurrentLimit"] == 2
+    # 脆弱性の修正は月1回の枠の外で即時に出る。旧 Dependabot の運用（手動でマージ）を守るため自動マージしない
+    assert cfg["vulnerabilityAlerts"] == {"automerge": False}
+    # 軽い更新（minor・patch）だけを1本にまとめて自動マージする。major は別の PR で手動
+    assert cfg["packageRules"] == [
+        {"matchUpdateTypes": ["minor", "patch"], "groupName": "minor-patch", "automerge": True}
+    ]
 
 
 # ---- 本物の HTTP クライアント（手元の偽サーバに向ける） ----

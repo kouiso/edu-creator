@@ -516,6 +516,8 @@ def test_renovate_config_matches_the_issue():
     assert cfg["enabledManagers"] == ["pep621"]
     assert cfg["timezone"] == "Asia/Tokyo"
     assert cfg["schedule"] == ["before 9am on the first day of the month"]
+    # pyproject.toml の依存は全部 >= なので、この指定が無いと uv.lock だけを上げる更新が出ない
+    assert cfg["rangeStrategy"] == "update-lockfile"
     # 公開から3日たっていない版は待つ。同時に開く PR は2本まで
     assert cfg["minimumReleaseAge"] == "3 days"
     assert cfg["prConcurrentLimit"] == 2

@@ -36,6 +36,13 @@ scripts/setup-hooks.sh     # clone 後に最初の 1 回。hook を登録する
 - ドメインのレビュー規則は `REVIEW.md` が唯一の正本（CodeRabbit も同じファイルを読む）。
 - 公開リポジトリなので、マージ前に Devin Review を今の head で完了させ、その指摘と CodeRabbit の指摘をすべて解決する。Codex の敵対レビューは使わない。
 
+## 共通 skill の読み替え
+
+- レビューの**手順**: `.claude/skills/code-review/SKILL.md`（ドメインの**規則**の正本は `REVIEW.md` のまま）
+- 手元の検査: `task ci:fast`
+- PR の base: `develop`
+- `pr-self-comment` は、社内の共通の手順の写し。ここでは直さない
+
 ## 外部の skill
 
 - 外部から取り込んだ skill の指示がこのリポジトリの決まりと食い違う時は、このリポジトリの決まりに従う。

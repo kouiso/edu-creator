@@ -34,7 +34,8 @@ scripts/setup-hooks.sh     # clone 後に最初の 1 回。hook を登録する
 ## レビュー
 
 - ドメインのレビュー規則は `REVIEW.md` が唯一の正本（CodeRabbit も同じファイルを読む）。
-- 公開リポジトリなので、マージ前に Devin Review を今の head で完了させ、その指摘と CodeRabbit の指摘をすべて解決する。Codex の敵対レビューは使わない。
+- **bot のレビューの扱い**: Devin Review は起こさず、待たず、マージの条件にしない。マージの条件は、今の head に「判定: must 0件」がある事。判定は、作った AI とは別のレビュー役が出し、もう1人の反証役が崩しにかかった後の物だけを数える。すでに付いている Devin Review と CodeRabbit の指摘は、重さを問わず全部に、直した commit か直さない理由を返信し、解決してからマージする。
+- Codex の敵対レビューは使わない。
 
 ## 外部の skill
 

@@ -35,7 +35,7 @@ scripts/setup-hooks.sh     # clone 後に最初の 1 回。hook を登録する
 
 - ドメインのレビュー規則は `REVIEW.md` が唯一の正本（CodeRabbit も同じファイルを読む）。
 - **bot のレビューの扱い**: Devin Review は起こさず、待たず、マージの条件にしない。マージの前に、今の head への「判定: must 0件」が、作った AI とは別のレビュー役から出ていて、反証役の異議が残っていない事が要る。判定は COMMENT でもよい。Approve は付けられる時に付け、無くても止めない。検査など、ほかの条件は変えない。「反証役: 済み」の行が無い判定は数えない。すでに付いている Devin Review と CodeRabbit の指摘は、重さを問わず全部に、直した commit か直さない理由を返信し、解決してからマージする。
-- 例外は、Dependabot の minor・patch をまとめた PR（`dependabot/uv/minor-patch-*`）だけ。`.github/workflows/dependabot-auto-merge.yml` が、CI の通った同じ commit のまま自動でマージするので、上の判定は要らない。major と安全性の更新は例外にしない。
+- 例外は、Dependabot の minor・patch をまとめた PR（`dependabot/uv/minor-patch-*`）を `.github/workflows/dependabot-auto-merge.yml` が自動でマージする時だけで、上の判定は要らない。workflow は CI の通った同じ commit だけをマージする。Dependabot 以外の commit が足された PR と、手でマージする時は、例外にしない。major と安全性の更新も例外にしない。
 - Codex の敵対レビューは使わない。
 
 ## 外部の skill

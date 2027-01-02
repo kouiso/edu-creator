@@ -7,7 +7,6 @@ GitHub には繋がず、偽の API（FakeGitHub）で呼び出しを記録し�
 
 import json
 import os
-import shutil
 import sys
 import threading
 import urllib.parse
@@ -22,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from repobot import __main__ as cli  # noqa: E402
-from repobot import triage  # noqa: E402
+from repobot import content, triage  # noqa: E402
 from repobot.api import GitHub, GitHubError, ensure_labels, upsert_comment  # noqa: E402
 
 REPO = "owner/repo"
@@ -32,13 +31,15 @@ FAKE_MAIL = "taro.yamada" + "@gmail.com"
 class FakeGitHub:
     """呼ばれた API を記録する偽物。fail に (method, path の一部) を入れるとその呼び出しで失敗する。"""
 
-    def __init__(self, comments=None, files=None, fail=(), missing_labels=(), issue=None):
+    def __init__(self, comments=None, files=None, fail=(), missing_labels=(), issue=None, gone=None):
         self.repo = REPO
         self.comments = comments or []
         self.files = files or []
         self.fail = fail
         self.missing_labels = set(missing_labels)
         self.issue = issue or {}
+        self.current = None  # 今の題と本文（API が返す物）
+        self.gone = gone  # 今の物を取る時に返すエラーの番号
         self.calls = []
 
     def request(self, method, path, body=None):
@@ -50,6 +51,11 @@ class FakeGitHub:
             name = urllib.parse.unquote(path.rsplit("/", 1)[1])
             if name in self.missing_labels:
                 raise GitHubError(404, path, "Not Found")
+        if method == "GET" and "/labels/" not in path:
+            if self.gone:
+                raise GitHubError(self.gone, path, "gone")
+            if self.current is not None:
+                return self.current
         if method == "GET" and "/issues/" in path:
             return self.issue
         return {}
@@ -101,12 +107,19 @@ def pr_event(body, action="opened", ref="feature/x", login="alice", draft=False)
     }
 
 
+def check(event_name, event, gh, env=None, current=None):
+    """今の題と本文を current（無ければイベントと同じ物）にして検査する。"""
+    keys = ("comment", "review", "pull_request", "issue")
+    gh.current = current or next((event[k] for k in keys if k in event), None)
+    return cli.run_content(event_name, event, gh, env or {})
+
+
 # ---- 公開内容チェック ----
 
 
 def test_content_red_posts_one_marked_comment_without_matched_text():
     gh = FakeGitHub()
-    rc = cli.run_content("issues", issue_event(f"連絡先 {FAKE_MAIL}"), gh, {})
+    rc = check("issues", issue_event(f"連絡先 {FAKE_MAIL}"), gh)
     assert rc == 1
     [(method, path, body)] = gh.writes()
     assert (method, path) == ("POST", f"/repos/{REPO}/issues/5/comments")
@@ -117,14 +130,14 @@ def test_content_red_posts_one_marked_comment_without_matched_text():
 
 def test_content_green_posts_nothing_when_never_red():
     gh = FakeGitHub()
-    assert cli.run_content("issues", issue_event("普通の文章です"), gh, {}) == 0
+    assert check("issues", issue_event("普通の文章です"), gh) == 0
     assert gh.writes() == []
 
 
 def test_content_fixed_updates_previous_comment_to_ok():
     old = bot_comment(77, "<!-- repobot:public-content:body -->\n要確認")
     gh = FakeGitHub(comments=[old])
-    assert cli.run_content("issues", issue_event("直した", action="edited"), gh, {}) == 0
+    assert check("issues", issue_event("直した", action="edited"), gh) == 0
     [(method, path, body)] = gh.writes()
     assert (method, path) == ("PATCH", f"/repos/{REPO}/issues/comments/77")
     assert "公開内容チェック: OK" in body["body"]
@@ -153,7 +166,7 @@ def test_content_fixed_updates_previous_comment_to_ok():
 )
 def test_content_covers_comments_reviews_and_prs(event_name, event, number, marker):
     gh = FakeGitHub()
-    assert cli.run_content(event_name, event, gh, {}) == 1
+    assert check(event_name, event, gh) == 1
     [(_method, path, body)] = gh.writes()
     assert path == f"/repos/{REPO}/issues/{number}/comments"
     assert f"<!-- repobot:public-content:{marker} -->" in body["body"]
@@ -163,18 +176,20 @@ def test_content_has_no_custom_banned_word_extension_point():
     # 依頼元指定の禁止語（secret 経由）は読まない。環境変数が渡されても結果は変わらない
     gh = FakeGitHub()
     env = {"REPOBOT_FORBIDDEN_PATTERNS": "secretproject"}
-    assert cli.run_content("issues", issue_event("SecretProject の話"), gh, env) == 0
+    assert check("issues", issue_event("SecretProject の話"), gh, env) == 0
     assert gh.writes() == []
 
 
-def test_content_skips_only_comments_written_by_this_automation():
+def test_content_checks_this_automations_comment_when_it_is_rewritten():
+    # 自分の報告はそのままなら当たらない。人が書き足したら検査する
     gh = FakeGitHub()
-    event = {
-        "issue": {"number": 3},
-        "comment": {"id": 1, "body": "要確認 " + FAKE_MAIL, "user": BOT},
-    }
-    assert cli.run_content("issue_comment", event, gh, {}) == 0
-    assert gh.calls == []
+    event = {"issue": {"number": 3}, "comment": {"id": 1, "user": BOT}}
+    hits = content.scan(None, FAKE_MAIL, frozenset())
+    event["comment"]["body"] = content.report("この issue の題か本文", hits)
+    assert check("issue_comment", event, gh) == 0
+    assert gh.writes() == []
+    event["comment"]["body"] += FAKE_MAIL
+    assert check("issue_comment", event, gh) == 1
 
 
 def test_hidden_marker_does_not_bypass_the_check():
@@ -182,8 +197,8 @@ def test_hidden_marker_does_not_bypass_the_check():
     gh = FakeGitHub()
     body = f"{FAKE_MAIL} <!-- repobot:format -->"
     event = {"issue": {"number": 3}, "comment": {"id": 1, "body": body, "user": {"login": "eve"}}}
-    assert cli.run_content("issue_comment", event, gh, {}) == 1
-    assert cli.run_content("issues", issue_event(f"<!-- repobot: --> {FAKE_MAIL}"), gh, {}) == 1
+    assert check("issue_comment", event, gh) == 1
+    assert check("issues", issue_event(f"<!-- repobot: --> {FAKE_MAIL}"), gh) == 1
 
 
 def test_outsider_comment_with_marker_is_never_edited():
@@ -193,28 +208,40 @@ def test_outsider_comment_with_marker_is_never_edited():
         "user": {"login": "eve"},
     }
     gh = FakeGitHub(comments=[planted])
-    assert cli.run_content("issues", issue_event(FAKE_MAIL), gh, {}) == 1
+    assert check("issues", issue_event(FAKE_MAIL), gh) == 1
     [(method, path, _body)] = gh.writes()
     assert (method, path) == ("POST", f"/repos/{REPO}/issues/5/comments")
 
 
-def test_content_skips_only_dependabot_written_bodies():
-    gh = FakeGitHub()
-    dep = pr_event(f"release notes by {FAKE_MAIL}", login="dependabot[bot]")
-    dep["sender"] = {"login": "dependabot[bot]", "type": "Bot"}
-    assert cli.run_content("pull_request_target", dep, gh, {}) == 0
-    assert gh.calls == []
-    assert cli.run_content("pull_request_target", pr_event(FAKE_MAIL), gh, {}) == 1
+# Renovate が作る本文の形（リリースノートは renovate.json で載せない）
+RENOVATE_BODY = """This PR contains the following updates:
+
+| Package | Change |
+|---|---|
+| [pydantic](https://github.com/pydantic/pydantic) | `2.12.0` -> `2.12.5` |
+
+---
+
+### Configuration
+
+- [ ] <!-- rebase-check -->If you want to rebase/retry this PR, check this box
+
+This PR has been generated by [Renovate Bot](https://github.com/renovatebot/renovate).
+<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NS42MS4wIiwidGFyZ2V0QnJhbmNoIjoiZGV2ZWxvcCJ9-->
+"""
 
 
-def test_content_checks_ai_agent_bots_and_human_edits_of_bot_bodies():
-    # AI のエージェントなど、Dependabot 以外のボットが書いたものは見る
-    agent = pr_event(FAKE_MAIL, login="claude[bot]")
-    assert cli.run_content("pull_request_target", agent, FakeGitHub(), {}) == 1
-    # Dependabot の PR でも、人が本文を書き換えた時は見る
-    edited = pr_event(FAKE_MAIL, action="edited", login="dependabot[bot]")
-    edited["sender"] = {"login": "alice", "type": "User"}
-    assert cli.run_content("pull_request_target", edited, FakeGitHub(), {}) == 1
+@pytest.mark.parametrize("action", ["opened", "edited", "reopened", "synchronize"])
+@pytest.mark.parametrize("sender", ["alice", "claude[bot]", "github-actions[bot]"])
+@pytest.mark.parametrize("author", ["github-actions[bot]", "dependabot[bot]"])
+def test_content_checks_current_body_whoever_wrote_or_triggered(author, sender, action):
+    # 書き換えの後の push や開き直しが前の回を取り消すので、どの回でも赤にする
+    for body, rc in ((FAKE_MAIL, 1), (RENOVATE_BODY, 0)):
+        event = pr_event(body, action=action, login=author)
+        event["sender"] = {"login": sender}
+        gh = FakeGitHub()
+        assert check("pull_request", event, gh) == rc
+        assert len(gh.writes()) == rc
 
 
 def test_content_scans_review_bodies():
@@ -223,17 +250,63 @@ def test_content_scans_review_bodies():
         "pull_request": {"number": 9},
         "review": {"id": 43, "body": FAKE_MAIL, "html_url": "u", "user": {"login": "bob"}},
     }
-    assert cli.run_content("pull_request_review", event, gh, {}) == 1
+    assert check("pull_request_review", event, gh) == 1
     assert "<!-- repobot:public-content:review-43 -->" in gh.writes()[0][2]["body"]
 
 
 def test_content_still_red_when_comment_cannot_be_written():
     gh = FakeGitHub(fail=[("POST", "/comments")])
-    assert cli.run_content("issues", issue_event(FAKE_MAIL), gh, {}) == 1
+    assert check("issues", issue_event(FAKE_MAIL), gh) == 1
+
+
+def content_event(kind, body):
+    item = {"id": 40, "body": body, "html_url": "u"}
+    return {
+        "issues": issue_event(body),
+        "pull_request": pr_event(body),
+        "issue_comment": {"issue": {"number": 3}, "comment": item},
+        "pull_request_review_comment": {"pull_request": {"number": 9}, "comment": item},
+        "pull_request_review": {"pull_request": {"number": 9}, "review": item},
+    }[kind]
+
+
+CURRENT_PATHS = {
+    "issues": "issues/5",
+    "pull_request": "pulls/9",
+    "issue_comment": "issues/comments/40",
+    "pull_request_review_comment": "pulls/comments/40",
+    "pull_request_review": "pulls/9/reviews/40",
+}
+
+
+@pytest.mark.parametrize("kind", CURRENT_PATHS)
+def test_content_checks_the_current_text_not_the_event_snapshot(kind):
+    # 後から承認・再実行した回のイベントは昔の写し。今の題と本文で決める
+    for old, now, rc in (("きれいな本文", FAKE_MAIL, 1), (FAKE_MAIL, "直した本文", 0)):
+        gh = FakeGitHub()
+        current = {"title": "題", "body": now}
+        assert check(kind, content_event(kind, old), gh, current=current) == rc
+        assert ("GET", f"/repos/{REPO}/{CURRENT_PATHS[kind]}", None) in gh.calls
+
+
+@pytest.mark.parametrize("kind", CURRENT_PATHS)
+def test_content_is_red_when_the_current_text_cannot_be_read(kind):
+    gh = FakeGitHub(gone=403)
+    assert check(kind, content_event(kind, "きれいな本文"), gh) == 1
+    assert gh.writes() == []
+
+
+@pytest.mark.parametrize("kind", CURRENT_PATHS)
+def test_content_passes_deleted_items_but_not_a_missing_pr(kind):
+    for status in (404, 410):
+        gh = FakeGitHub(gone=status)
+        rc = check(kind, content_event(kind, FAKE_MAIL), gh)
+        assert rc == (1 if kind == "pull_request" else 0)
+        assert gh.writes() == []
 
 
 def test_content_ignores_other_events():
-    assert cli.run_content("push", {}, FakeGitHub(), {}) == 0
+    assert check("push", {}, FakeGitHub()) == 0
 
 
 # ---- 担当者とラベル ----
@@ -359,6 +432,7 @@ def test_main_reads_event_file(tmp_path):
     path.write_text(json.dumps(issue_event("### 背景\na")), encoding="utf-8")
     env = {"GITHUB_EVENT_PATH": str(path), "GITHUB_EVENT_NAME": "issues", "GITHUB_REPOSITORY": REPO}
     gh = FakeGitHub()
+    gh.current = issue_event("### 背景\na")["issue"]
     assert cli.main(["content"], env=env, client=gh) == 0
     assert cli.main([], env=env, client=gh) == 2
     assert cli.main(["unknown"], env=env, client=gh) == 2
@@ -500,97 +574,51 @@ def test_workflow_triggers_cover_the_issue_scope():
     assert set(on("public-content-check.yml")) == {
         "issues",
         "issue_comment",
-        "pull_request_target",
+        "pull_request",
         "pull_request_review_comment",
         "pull_request_review",
     }
+    assert "synchronize" in on("public-content-check.yml")["pull_request"]["types"]
     # push（synchronize）では動かさない。人が外したラベルを付け直さないため
-    assert set(on("pr-triage.yml")["pull_request_target"]["types"]) == {"opened", "reopened"}
+    assert set(on("pr-triage.yml")["pull_request"]["types"]) == {"opened", "reopened"}
+    assert "head.repo.full_name" in load("pr-triage.yml")["jobs"]["triage"]["if"]
     group = load("public-content-check.yml")["concurrency"]["group"]
     assert "github.event.comment.id" in group and "github.event.review.id" in group
 
 
-def test_dependabot_config_matches_the_issue():
-    with open(ROOT / ".github" / "dependabot.yml", encoding="utf-8") as f:
-        cfg = yaml.safe_load(f)
-    assert cfg["version"] == 2
-    # 同時に開く PR の上限は項目ごとに数えられるので、項目は1つに限る（合計2本まで）
-    assert [u["package-ecosystem"] for u in cfg["updates"]] == ["uv"]
-    for u in cfg["updates"]:
-        assert u["schedule"] == {"interval": "monthly", "time": "09:00", "timezone": "Asia/Tokyo"}
-        assert u["cooldown"] == {"default-days": 3}
-        assert u["open-pull-requests-limit"] == 2
-        assert u["groups"]["minor-patch"] == {
-            "applies-to": "version-updates",
-            "update-types": ["minor", "patch"],
-        }
+def test_pull_request_event_reaches_content_check_and_triage():
+    assert check("pull_request", pr_event(FAKE_MAIL), FakeGitHub()) == 1
+    gh = FakeGitHub(files=[{"filename": "a.md"}])
+    assert cli.run_triage("pull_request", pr_event("", ref="fix/bug"), gh, {}) == 0
+    assert [path for _method, path, _body in gh.writes()] == [
+        f"/repos/{REPO}/issues/9/assignees",
+        f"/repos/{REPO}/issues/9/labels",
+    ]
 
 
-def test_auto_merge_waits_for_ci_and_only_grouped_minor_patch():
-    wf = load("dependabot-auto-merge.yml")
-    # CI が終わってから動く（必須の検査が無いリポでも、CI の前にマージされない）
-    assert wf[True] == {"workflow_run": {"workflows": ["CI"], "types": ["completed"]}}
-    job = wf["jobs"]["merge"]
-    for cond in (
-        "github.event.workflow_run.conclusion == 'success'",
-        "github.event.workflow_run.actor.login == 'dependabot[bot]'",
-        "github.event.workflow_run.event == 'pull_request'",
-        "head_repository.full_name == github.repository",
-    ):
-        assert cond in job["if"]
-    [step] = job["steps"]
-    assert "uses" not in step  # PR のコードを取り出さない
-    run = step["run"]
-    assert "${{" not in run
-    assert "dependabot/uv/minor-patch-*) ;;" in run
-    assert '--match-head-commit "$SHA"' in run
+def test_renovate_config_matches_the_issue():
+    cfg = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+    # Python の依存（uv.lock と pyproject.toml）だけを、月初の朝9時前（日本時間）に見る
+    assert cfg["enabledManagers"] == ["pep621"]
+    assert cfg["timezone"] == "Asia/Tokyo"
+    assert cfg["schedule"] == ["before 9am on the first day of the month"]
+    # pyproject.toml の依存は全部 >= なので、この指定が無いと uv.lock だけを上げる更新が出ない
+    assert cfg["rangeStrategy"] == "update-lockfile"
+    # 本文の検査は作者で飛ばさないので、上流のリリースノート（他人の連絡先が混ざる）は載せない
+    assert cfg["fetchChangeLogs"] == "off"
+    # 公開から3日たっていない版は待つ。同時に開く PR は2本まで
+    assert cfg["minimumReleaseAge"] == "3 days"
+    assert cfg["prConcurrentLimit"] == 2
+    # 軽い更新（minor・patch）は1本にまとめる。自動マージはしない
+    assert cfg["packageRules"] == [{"matchUpdateTypes": ["minor", "patch"], "groupName": "minor-patch"}]
+    assert "automerge" not in json.dumps(cfg)
 
 
-FAKE_GH_SCRIPT = """#!/bin/sh
-echo "gh $*" >> "$LOG"
-if [ "$1" = pr ] && [ "$2" = list ]; then
-  while [ $# -gt 0 ]; do
-    if [ "$1" = --jq ]; then printf '%s' "$PRS" | jq -r "$2"; exit 0; fi
-    shift
-  done
-fi
-exit 0
-"""
-
-
-@pytest.mark.skipif(shutil.which("jq") is None, reason="jq が無い環境")
-def test_auto_merge_branch_and_author_filter_behaviour(tmp_path):
-    import subprocess
-
-    run = load("dependabot-auto-merge.yml")["jobs"]["merge"]["steps"][0]["run"]
-    fake = tmp_path / "gh"
-    fake.write_text(FAKE_GH_SCRIPT)
-    fake.chmod(0o755)
-    log = tmp_path / "log"
-    dependabot = json.dumps([{"number": 12, "author": {"login": "app/dependabot", "is_bot": True}}])
-    someone = json.dumps([{"number": 13, "author": {"login": "mallory", "is_bot": False}}])
-
-    def go(branch, prs=dependabot):
-        log.write_text("")
-        env = {
-            "PATH": f"{tmp_path}:/usr/bin:/bin",
-            "LOG": str(log),
-            "PRS": prs,
-            "REPO": REPO,
-            "BRANCH": branch,
-            "SHA": "abc",
-        }
-        res = subprocess.run(["bash", "-e", "-c", run], env=env, capture_output=True, text=True)
-        assert res.returncode == 0, res.stderr
-        return log.read_text()
-
-    merged = go("dependabot/uv/minor-patch-1a2b3c")
-    assert "gh pr merge 12 --repo owner/repo --squash --match-head-commit abc" in merged
-    # 同じ名前のブランチでも、Dependabot 以外が開いた PR はマージしない
-    assert "pr merge" not in go("dependabot/uv/minor-patch-1a2b3c", prs=someone)
-    # 安全性の更新・major の個別 PR はまとめ PR ではないので、何も呼ばない
-    assert go("dependabot/uv/requests-2.32.4") == ""
-    assert go("dependabot/uv/minor-patch") == ""
+def test_renovate_runs_with_the_workflow_token():
+    job = load("renovate.yml")["jobs"]["renovate"]
+    step = job["steps"][-1]
+    assert step["with"] == {"token": "${{ github.token }}"}
+    assert step["env"]["RENOVATE_REQUIRE_CONFIG"] == "required"
 
 
 # ---- 本物の HTTP クライアント（手元の偽サーバに向ける） ----

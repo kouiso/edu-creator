@@ -8,8 +8,9 @@ on:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
-  pull_request_target:
-    types: [opened, edited, reopened]
+  pull_request:
+    # 衝突中は動かないので、解消した push（synchronize）でも検査する
+    types: [opened, edited, reopened, synchronize]
   pull_request_review_comment:
     types: [created, edited]
   pull_request_review:
@@ -30,14 +31,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # 既定ブランチを明示する（pull_request_review_comment の既定は PR 側のコードになるため）
+      # 既定ブランチを明示する（pull_request 系のイベントの既定は PR 側のコードになるため）
       - name: Checkout default branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      # 本文はイベントの JSON から読む。式展開で run に埋め込まない（埋め込むと書いた人の文字列がそのまま実行される）
+      # 番号や ID はイベントの JSON から、本文は API から読む。式展開で run に埋め込まない（埋め込むと書いた人の文字列がそのまま実行される）
       - name: Scan body
         env:
           GITHUB_TOKEN: ${{ github.token }}

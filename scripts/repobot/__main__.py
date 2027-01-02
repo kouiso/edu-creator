@@ -2,7 +2,7 @@
 # ruff: noqa: RUF001, RUF002, RUF003
 """workflow からの入口: `PYTHONPATH=scripts python3 -m repobot <content|triage>`。
 
-GitHub が渡すイベント（GITHUB_EVENT_NAME / GITHUB_EVENT_PATH）を読む。
+GitHub が渡すイベント（GITHUB_EVENT_NAME / GITHUB_EVENT_PATH）で対象を知り、題と本文は API で今の物を取る。
 PR の外から来たコードは取り出さず、イベントの JSON と API だけを使う。
 戻り値 1 = 検査を赤にする。
 """
@@ -16,7 +16,6 @@ from typing import Any
 
 from repobot import content, triage
 from repobot.api import (
-    BOT_LOGIN,
     GitHub,
     GitHubError,
     ensure_labels,
@@ -24,68 +23,49 @@ from repobot.api import (
     upsert_comment,
 )
 
-# 公開内容チェックで見ない書き手（AI のエージェントなど他のボットは見る）
-SKIP_CONTENT_AUTHORS = frozenset({"dependabot[bot]"})
 CONTENT_MARKER = "<!-- repobot:public-content:{key} -->"
+PR_EVENTS = ("pull_request", "pull_request_target")
 
 
 def _log(msg: str) -> None:
     print(msg, file=sys.stderr)
 
 
-def _target(
-    event_name: str, event: dict[str, Any]
-) -> tuple[int, str, str | None, str | None, str, dict[str, Any]] | None:
-    """(issue/PR 番号, 目印の鍵, 題, 本文, 報告で使う呼び名, 書いた人) を返す。対象外なら None。"""
+def _target(event_name: str, event: dict[str, Any]) -> tuple[int, str, str, str] | None:
+    """(issue/PR 番号, 目印の鍵, 今の題と本文を取る API の場所, 報告で使う呼び名) を返す。
+
+    対象外なら None。
+    """
     if event_name == "issues":
-        issue = event["issue"]
-        return (
-            issue["number"],
-            "body",
-            issue.get("title"),
-            issue.get("body"),
-            "この issue の題か本文",
-            issue.get("user") or {},
-        )
-    if event_name in ("pull_request", "pull_request_target"):
-        pr = event["pull_request"]
-        return (
-            pr["number"],
-            "body",
-            pr.get("title"),
-            pr.get("body"),
-            "この PR の題か本文",
-            pr.get("user") or {},
-        )
+        number = event["issue"]["number"]
+        return (number, "body", f"issues/{number}", "この issue の題か本文")
+    if event_name in PR_EVENTS:
+        number = event["pull_request"]["number"]
+        return (number, "body", f"pulls/{number}", "この PR の題か本文")
     if event_name == "issue_comment":
         c = event["comment"]
         return (
             event["issue"]["number"],
             f"comment-{c['id']}",
-            None,
-            c.get("body"),
+            f"issues/comments/{c['id']}",
             f"[このコメント]({c.get('html_url', '')})",
-            c.get("user") or {},
         )
     if event_name == "pull_request_review_comment":
         c = event["comment"]
         return (
             event["pull_request"]["number"],
             f"review-comment-{c['id']}",
-            None,
-            c.get("body"),
+            f"pulls/comments/{c['id']}",
             f"[このレビューコメント]({c.get('html_url', '')})",
-            c.get("user") or {},
         )
     if event_name == "pull_request_review":
         r = event["review"]
+        number = event["pull_request"]["number"]
         return (
-            event["pull_request"]["number"],
+            number,
             f"review-{r['id']}",
-            None,
-            r.get("body"),
+            f"pulls/{number}/reviews/{r['id']}",
             f"[このレビュー]({r.get('html_url', '')})",
-            r.get("user") or {},
         )
     return None
 
@@ -95,17 +75,20 @@ def run_content(event_name: str, event: dict[str, Any], client: Any, env: dict[s
     if target is None:
         _log(f"対象外のイベント: {event_name}")
         return 0
-    number, key, title, body, name, author = target
-    if author.get("login") == BOT_LOGIN:
-        # この自動化自身の報告。中身は規則名と行番号だけなので検査しない
-        _log("この自動化自身のコメントなので検査しない")
-        return 0
-    sender = event.get("sender") or author
-    if author.get("login") in SKIP_CONTENT_AUTHORS and sender.get("login") in SKIP_CONTENT_AUTHORS:
-        # Dependabot のリリースノートは上流の公開物の写し。毎回赤と「要確認」の公開コメントが付くと
-        # 人の書いた物の警告が埋もれるので見ない。人が書き換えた時（sender が人）は見る
-        _log(f"Dependabot が書いたものなので検査しない: {author.get('login')}")
-        return 0
+    number, key, path, name = target
+    # イベントの本文は起きた時の写し。後から承認や再実行した回が古い本文で OK にしないよう、今の物を取る。
+    # 書いた人やきっかけでも飛ばさない（後の回が前の回を取り消すため）
+    try:
+        current = client.request("GET", f"/repos/{client.repo}/{path}")
+    except GitHubError as e:
+        # 消された issue やコメントは公開されていない。赤にすると直す手段が無いので通す。
+        # PR は消せないので、取れなければ赤にする
+        if e.status in (404, 410) and event_name not in PR_EVENTS:
+            _log("::notice::対象が消されているので検査しない")
+            return 0
+        _log(f"::error::公開内容チェック: 今の題と本文を取れませんでした（{e.status}）")
+        return 1
+    title, body = current.get("title"), current["body"]
     public = content.public_names(env.get("GITHUB_WORKSPACE", "."))
     hits = content.scan(title, body, public)
     marker = CONTENT_MARKER.format(key=key)

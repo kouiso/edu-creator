@@ -216,6 +216,18 @@ def test_content_checks_ai_agent_bots_and_human_edits_of_bot_bodies():
     assert cli.run_content("pull_request_target", edited, FakeGitHub(), {}) == 1
 
 
+def test_content_checks_human_edits_of_github_actions_pr_bodies():
+    # Renovate の PR は作者が github-actions[bot]。本人の操作は見ず、人の書き換えは見る
+    own = pr_event(FAKE_MAIL, login="github-actions[bot]")
+    own["sender"] = BOT
+    gh = FakeGitHub()
+    assert cli.run_content("pull_request", own, gh, {}) == 0
+    assert gh.calls == []
+    edited = pr_event(FAKE_MAIL, action="edited", login="github-actions[bot]")
+    edited["sender"] = {"login": "alice", "type": "User"}
+    assert cli.run_content("pull_request", edited, FakeGitHub(), {}) == 1
+
+
 def test_content_scans_review_bodies():
     gh = FakeGitHub()
     event = {
@@ -503,11 +515,22 @@ def test_workflow_triggers_cover_the_issue_scope():
         "pull_request_review_comment",
         "pull_request_review",
     }
+    assert "synchronize" in on("public-content-check.yml")["pull_request"]["types"]
     # push（synchronize）では動かさない。人が外したラベルを付け直さないため
     assert set(on("pr-triage.yml")["pull_request"]["types"]) == {"opened", "reopened"}
     assert "head.repo.full_name" in load("pr-triage.yml")["jobs"]["triage"]["if"]
     group = load("public-content-check.yml")["concurrency"]["group"]
     assert "github.event.comment.id" in group and "github.event.review.id" in group
+
+
+def test_pull_request_event_reaches_content_check_and_triage():
+    assert cli.run_content("pull_request", pr_event(FAKE_MAIL), FakeGitHub(), {}) == 1
+    gh = FakeGitHub(files=[{"filename": "a.md"}])
+    assert cli.run_triage("pull_request", pr_event("", ref="fix/bug"), gh, {}) == 0
+    assert [path for _method, path, _body in gh.writes()] == [
+        f"/repos/{REPO}/issues/9/assignees",
+        f"/repos/{REPO}/issues/9/labels",
+    ]
 
 
 def test_renovate_config_matches_the_issue():

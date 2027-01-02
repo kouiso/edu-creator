@@ -96,11 +96,12 @@ def run_content(event_name: str, event: dict[str, Any], client: Any, env: dict[s
         _log(f"対象外のイベント: {event_name}")
         return 0
     number, key, title, body, name, author = target
-    if author.get("login") == BOT_LOGIN:
-        # この自動化自身の報告。中身は規則名と行番号だけなので検査しない
-        _log("この自動化自身のコメントなので検査しない")
-        return 0
     sender = event.get("sender") or author
+    if author.get("login") == BOT_LOGIN and sender.get("login") == BOT_LOGIN:
+        # この自動化の報告と Renovate の PR。標準トークンの書いた物は見ないが、
+        # 人が書き換えた時（sender が人）は見る
+        _log("github-actions が書いたものなので検査しない")
+        return 0
     if author.get("login") in SKIP_CONTENT_AUTHORS and sender.get("login") in SKIP_CONTENT_AUTHORS:
         # Dependabot のリリースノートは上流の公開物の写し。毎回赤と「要確認」の公開コメントが付くと
         # 人の書いた物の警告が埋もれるので見ない。人が書き換えた時（sender が人）は見る

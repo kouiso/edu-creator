@@ -9,7 +9,8 @@ on:
   issue_comment:
     types: [created, edited]
   pull_request:
-    types: [opened, edited, reopened]
+    # 衝突中は動かないので、解消した push（synchronize）でも検査する
+    types: [opened, edited, reopened, synchronize]
   pull_request_review_comment:
     types: [created, edited]
   pull_request_review:

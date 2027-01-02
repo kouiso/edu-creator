@@ -97,9 +97,9 @@ def run_content(event_name: str, event: dict[str, Any], client: Any, env: dict[s
         return 0
     number, key, title, body, name, author = target
     sender = event.get("sender") or author
-    if author.get("login") == BOT_LOGIN and sender.get("login") == BOT_LOGIN:
-        # この自動化の報告と Renovate の PR。標準トークンの書いた物は見ないが、
-        # 人が書き換えた時（sender が人）は見る
+    if author.get("login") == BOT_LOGIN and (is_bot(sender) or event.get("action") != "edited"):
+        # この自動化の報告と Renovate の PR。本文はリリースノートの写しなので、
+        # 人が書き換えた時だけ見る（人の push や開き直しでは本文は人の書いた物にならない）
         _log("github-actions が書いたものなので検査しない")
         return 0
     if author.get("login") in SKIP_CONTENT_AUTHORS and sender.get("login") in SKIP_CONTENT_AUTHORS:

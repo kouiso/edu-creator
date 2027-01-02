@@ -16,7 +16,6 @@ from typing import Any
 
 from repobot import content, triage
 from repobot.api import (
-    BOT_LOGIN,
     GitHub,
     GitHubError,
     ensure_labels,
@@ -24,8 +23,6 @@ from repobot.api import (
     upsert_comment,
 )
 
-# 公開内容チェックで見ない書き手（AI のエージェントなど他のボットは見る）
-SKIP_CONTENT_AUTHORS = frozenset({"dependabot[bot]"})
 CONTENT_MARKER = "<!-- repobot:public-content:{key} -->"
 
 
@@ -35,8 +32,8 @@ def _log(msg: str) -> None:
 
 def _target(
     event_name: str, event: dict[str, Any]
-) -> tuple[int, str, str | None, str | None, str, dict[str, Any]] | None:
-    """(issue/PR 番号, 目印の鍵, 題, 本文, 報告で使う呼び名, 書いた人) を返す。対象外なら None。"""
+) -> tuple[int, str, str | None, str | None, str] | None:
+    """(issue/PR 番号, 目印の鍵, 題, 本文, 報告で使う呼び名) を返す。対象外なら None。"""
     if event_name == "issues":
         issue = event["issue"]
         return (
@@ -45,7 +42,6 @@ def _target(
             issue.get("title"),
             issue.get("body"),
             "この issue の題か本文",
-            issue.get("user") or {},
         )
     if event_name in ("pull_request", "pull_request_target"):
         pr = event["pull_request"]
@@ -55,7 +51,6 @@ def _target(
             pr.get("title"),
             pr.get("body"),
             "この PR の題か本文",
-            pr.get("user") or {},
         )
     if event_name == "issue_comment":
         c = event["comment"]
@@ -65,7 +60,6 @@ def _target(
             None,
             c.get("body"),
             f"[このコメント]({c.get('html_url', '')})",
-            c.get("user") or {},
         )
     if event_name == "pull_request_review_comment":
         c = event["comment"]
@@ -75,7 +69,6 @@ def _target(
             None,
             c.get("body"),
             f"[このレビューコメント]({c.get('html_url', '')})",
-            c.get("user") or {},
         )
     if event_name == "pull_request_review":
         r = event["review"]
@@ -85,7 +78,6 @@ def _target(
             None,
             r.get("body"),
             f"[このレビュー]({r.get('html_url', '')})",
-            r.get("user") or {},
         )
     return None
 
@@ -95,20 +87,8 @@ def run_content(event_name: str, event: dict[str, Any], client: Any, env: dict[s
     if target is None:
         _log(f"対象外のイベント: {event_name}")
         return 0
-    number, key, title, body, name, author = target
-    sender = event.get("sender") or author
-    if author.get("login") == BOT_LOGIN and (
-        event.get("action") != "edited" or (event.get("sender") or {}).get("login") == BOT_LOGIN
-    ):
-        # この自動化の報告と Renovate の PR。本文はリリースノートの写しなので、
-        # github-actions 以外（人や他の AI）が書き換えた時だけ見る。書き換えた者が不明なら見る
-        _log("github-actions が書いたものなので検査しない")
-        return 0
-    if author.get("login") in SKIP_CONTENT_AUTHORS and sender.get("login") in SKIP_CONTENT_AUTHORS:
-        # Dependabot のリリースノートは上流の公開物の写し。毎回赤と「要確認」の公開コメントが付くと
-        # 人の書いた物の警告が埋もれるので見ない。人が書き換えた時（sender が人）は見る
-        _log(f"Dependabot が書いたものなので検査しない: {author.get('login')}")
-        return 0
+    # 書いた人やきっかけで飛ばさない。後の回が前の回を取り消すので、どの回も今の題と本文を見る
+    number, key, title, body, name = target
     public = content.public_names(env.get("GITHUB_WORKSPACE", "."))
     hits = content.scan(title, body, public)
     marker = CONTENT_MARKER.format(key=key)

@@ -6,6 +6,7 @@
   "enabledManagers": ["pep621"],
   "rangeStrategy": "update-lockfile",
   "minimumReleaseAge": "3 days",
+  "fetchChangeLogs": "off",
   "prConcurrentLimit": 2,
   "packageRules": [
     {

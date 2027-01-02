@@ -2,7 +2,7 @@
 # ruff: noqa: RUF001, RUF002, RUF003
 """workflow からの入口: `PYTHONPATH=scripts python3 -m repobot <content|triage>`。
 
-GitHub が渡すイベント（GITHUB_EVENT_NAME / GITHUB_EVENT_PATH）を読む。
+GitHub が渡すイベント（GITHUB_EVENT_NAME / GITHUB_EVENT_PATH）で対象を知り、題と本文は API で今の物を取る。
 PR の外から来たコードは取り出さず、イベントの JSON と API だけを使う。
 戻り値 1 = 検査を赤にする。
 """
@@ -24,41 +24,30 @@ from repobot.api import (
 )
 
 CONTENT_MARKER = "<!-- repobot:public-content:{key} -->"
+PR_EVENTS = ("pull_request", "pull_request_target")
 
 
 def _log(msg: str) -> None:
     print(msg, file=sys.stderr)
 
 
-def _target(
-    event_name: str, event: dict[str, Any]
-) -> tuple[int, str, str | None, str | None, str] | None:
-    """(issue/PR 番号, 目印の鍵, 題, 本文, 報告で使う呼び名) を返す。対象外なら None。"""
+def _target(event_name: str, event: dict[str, Any]) -> tuple[int, str, str, str] | None:
+    """(issue/PR 番号, 目印の鍵, 今の題と本文を取る API の場所, 報告で使う呼び名) を返す。
+
+    対象外なら None。
+    """
     if event_name == "issues":
-        issue = event["issue"]
-        return (
-            issue["number"],
-            "body",
-            issue.get("title"),
-            issue.get("body"),
-            "この issue の題か本文",
-        )
-    if event_name in ("pull_request", "pull_request_target"):
-        pr = event["pull_request"]
-        return (
-            pr["number"],
-            "body",
-            pr.get("title"),
-            pr.get("body"),
-            "この PR の題か本文",
-        )
+        number = event["issue"]["number"]
+        return (number, "body", f"issues/{number}", "この issue の題か本文")
+    if event_name in PR_EVENTS:
+        number = event["pull_request"]["number"]
+        return (number, "body", f"pulls/{number}", "この PR の題か本文")
     if event_name == "issue_comment":
         c = event["comment"]
         return (
             event["issue"]["number"],
             f"comment-{c['id']}",
-            None,
-            c.get("body"),
+            f"issues/comments/{c['id']}",
             f"[このコメント]({c.get('html_url', '')})",
         )
     if event_name == "pull_request_review_comment":
@@ -66,17 +55,16 @@ def _target(
         return (
             event["pull_request"]["number"],
             f"review-comment-{c['id']}",
-            None,
-            c.get("body"),
+            f"pulls/comments/{c['id']}",
             f"[このレビューコメント]({c.get('html_url', '')})",
         )
     if event_name == "pull_request_review":
         r = event["review"]
+        number = event["pull_request"]["number"]
         return (
-            event["pull_request"]["number"],
+            number,
             f"review-{r['id']}",
-            None,
-            r.get("body"),
+            f"pulls/{number}/reviews/{r['id']}",
             f"[このレビュー]({r.get('html_url', '')})",
         )
     return None
@@ -87,8 +75,20 @@ def run_content(event_name: str, event: dict[str, Any], client: Any, env: dict[s
     if target is None:
         _log(f"対象外のイベント: {event_name}")
         return 0
-    # 書いた人やきっかけで飛ばさない。後の回が前の回を取り消すので、どの回も今の題と本文を見る
-    number, key, title, body, name = target
+    number, key, path, name = target
+    # イベントの本文は起きた時の写し。後から承認や再実行した回が古い本文で OK にしないよう、今の物を取る。
+    # 書いた人やきっかけでも飛ばさない（後の回が前の回を取り消すため）
+    try:
+        current = client.request("GET", f"/repos/{client.repo}/{path}")
+    except GitHubError as e:
+        # 消された issue やコメントは公開されていない。赤にすると直す手段が無いので通す。
+        # PR は消せないので、取れなければ赤にする
+        if e.status in (404, 410) and event_name not in PR_EVENTS:
+            _log("::notice::対象が消されているので検査しない")
+            return 0
+        _log(f"::error::公開内容チェック: 今の題と本文を取れませんでした（{e.status}）")
+        return 1
+    title, body = current.get("title"), current["body"]
     public = content.public_names(env.get("GITHUB_WORKSPACE", "."))
     hits = content.scan(title, body, public)
     marker = CONTENT_MARKER.format(key=key)

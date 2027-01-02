@@ -31,13 +31,15 @@ FAKE_MAIL = "taro.yamada" + "@gmail.com"
 class FakeGitHub:
     """呼ばれた API を記録する偽物。fail に (method, path の一部) を入れるとその呼び出しで失敗する。"""
 
-    def __init__(self, comments=None, files=None, fail=(), missing_labels=(), issue=None):
+    def __init__(self, comments=None, files=None, fail=(), missing_labels=(), issue=None, gone=None):
         self.repo = REPO
         self.comments = comments or []
         self.files = files or []
         self.fail = fail
         self.missing_labels = set(missing_labels)
         self.issue = issue or {}
+        self.current = None  # 今の題と本文（API が返す物）
+        self.gone = gone  # 今の物を取る時に返すエラーの番号
         self.calls = []
 
     def request(self, method, path, body=None):
@@ -49,6 +51,11 @@ class FakeGitHub:
             name = urllib.parse.unquote(path.rsplit("/", 1)[1])
             if name in self.missing_labels:
                 raise GitHubError(404, path, "Not Found")
+        if method == "GET" and "/labels/" not in path:
+            if self.gone:
+                raise GitHubError(self.gone, path, "gone")
+            if self.current is not None:
+                return self.current
         if method == "GET" and "/issues/" in path:
             return self.issue
         return {}
@@ -100,12 +107,19 @@ def pr_event(body, action="opened", ref="feature/x", login="alice", draft=False)
     }
 
 
+def check(event_name, event, gh, env=None, current=None):
+    """今の題と本文を current（無ければイベントと同じ物）にして検査する。"""
+    keys = ("comment", "review", "pull_request", "issue")
+    gh.current = current or next((event[k] for k in keys if k in event), None)
+    return cli.run_content(event_name, event, gh, env or {})
+
+
 # ---- 公開内容チェック ----
 
 
 def test_content_red_posts_one_marked_comment_without_matched_text():
     gh = FakeGitHub()
-    rc = cli.run_content("issues", issue_event(f"連絡先 {FAKE_MAIL}"), gh, {})
+    rc = check("issues", issue_event(f"連絡先 {FAKE_MAIL}"), gh)
     assert rc == 1
     [(method, path, body)] = gh.writes()
     assert (method, path) == ("POST", f"/repos/{REPO}/issues/5/comments")
@@ -116,14 +130,14 @@ def test_content_red_posts_one_marked_comment_without_matched_text():
 
 def test_content_green_posts_nothing_when_never_red():
     gh = FakeGitHub()
-    assert cli.run_content("issues", issue_event("普通の文章です"), gh, {}) == 0
+    assert check("issues", issue_event("普通の文章です"), gh) == 0
     assert gh.writes() == []
 
 
 def test_content_fixed_updates_previous_comment_to_ok():
     old = bot_comment(77, "<!-- repobot:public-content:body -->\n要確認")
     gh = FakeGitHub(comments=[old])
-    assert cli.run_content("issues", issue_event("直した", action="edited"), gh, {}) == 0
+    assert check("issues", issue_event("直した", action="edited"), gh) == 0
     [(method, path, body)] = gh.writes()
     assert (method, path) == ("PATCH", f"/repos/{REPO}/issues/comments/77")
     assert "公開内容チェック: OK" in body["body"]
@@ -152,7 +166,7 @@ def test_content_fixed_updates_previous_comment_to_ok():
 )
 def test_content_covers_comments_reviews_and_prs(event_name, event, number, marker):
     gh = FakeGitHub()
-    assert cli.run_content(event_name, event, gh, {}) == 1
+    assert check(event_name, event, gh) == 1
     [(_method, path, body)] = gh.writes()
     assert path == f"/repos/{REPO}/issues/{number}/comments"
     assert f"<!-- repobot:public-content:{marker} -->" in body["body"]
@@ -162,7 +176,7 @@ def test_content_has_no_custom_banned_word_extension_point():
     # 依頼元指定の禁止語（secret 経由）は読まない。環境変数が渡されても結果は変わらない
     gh = FakeGitHub()
     env = {"REPOBOT_FORBIDDEN_PATTERNS": "secretproject"}
-    assert cli.run_content("issues", issue_event("SecretProject の話"), gh, env) == 0
+    assert check("issues", issue_event("SecretProject の話"), gh, env) == 0
     assert gh.writes() == []
 
 
@@ -172,10 +186,10 @@ def test_content_checks_this_automations_comment_when_it_is_rewritten():
     event = {"issue": {"number": 3}, "comment": {"id": 1, "user": BOT}}
     hits = content.scan(None, FAKE_MAIL, frozenset())
     event["comment"]["body"] = content.report("この issue の題か本文", hits)
-    assert cli.run_content("issue_comment", event, gh, {}) == 0
+    assert check("issue_comment", event, gh) == 0
     assert gh.writes() == []
     event["comment"]["body"] += FAKE_MAIL
-    assert cli.run_content("issue_comment", event, gh, {}) == 1
+    assert check("issue_comment", event, gh) == 1
 
 
 def test_hidden_marker_does_not_bypass_the_check():
@@ -183,8 +197,8 @@ def test_hidden_marker_does_not_bypass_the_check():
     gh = FakeGitHub()
     body = f"{FAKE_MAIL} <!-- repobot:format -->"
     event = {"issue": {"number": 3}, "comment": {"id": 1, "body": body, "user": {"login": "eve"}}}
-    assert cli.run_content("issue_comment", event, gh, {}) == 1
-    assert cli.run_content("issues", issue_event(f"<!-- repobot: --> {FAKE_MAIL}"), gh, {}) == 1
+    assert check("issue_comment", event, gh) == 1
+    assert check("issues", issue_event(f"<!-- repobot: --> {FAKE_MAIL}"), gh) == 1
 
 
 def test_outsider_comment_with_marker_is_never_edited():
@@ -194,7 +208,7 @@ def test_outsider_comment_with_marker_is_never_edited():
         "user": {"login": "eve"},
     }
     gh = FakeGitHub(comments=[planted])
-    assert cli.run_content("issues", issue_event(FAKE_MAIL), gh, {}) == 1
+    assert check("issues", issue_event(FAKE_MAIL), gh) == 1
     [(method, path, _body)] = gh.writes()
     assert (method, path) == ("POST", f"/repos/{REPO}/issues/5/comments")
 
@@ -226,7 +240,7 @@ def test_content_checks_current_body_whoever_wrote_or_triggered(author, sender, 
         event = pr_event(body, action=action, login=author)
         event["sender"] = {"login": sender}
         gh = FakeGitHub()
-        assert cli.run_content("pull_request", event, gh, {}) == rc
+        assert check("pull_request", event, gh) == rc
         assert len(gh.writes()) == rc
 
 
@@ -236,17 +250,63 @@ def test_content_scans_review_bodies():
         "pull_request": {"number": 9},
         "review": {"id": 43, "body": FAKE_MAIL, "html_url": "u", "user": {"login": "bob"}},
     }
-    assert cli.run_content("pull_request_review", event, gh, {}) == 1
+    assert check("pull_request_review", event, gh) == 1
     assert "<!-- repobot:public-content:review-43 -->" in gh.writes()[0][2]["body"]
 
 
 def test_content_still_red_when_comment_cannot_be_written():
     gh = FakeGitHub(fail=[("POST", "/comments")])
-    assert cli.run_content("issues", issue_event(FAKE_MAIL), gh, {}) == 1
+    assert check("issues", issue_event(FAKE_MAIL), gh) == 1
+
+
+def content_event(kind, body):
+    item = {"id": 40, "body": body, "html_url": "u"}
+    return {
+        "issues": issue_event(body),
+        "pull_request": pr_event(body),
+        "issue_comment": {"issue": {"number": 3}, "comment": item},
+        "pull_request_review_comment": {"pull_request": {"number": 9}, "comment": item},
+        "pull_request_review": {"pull_request": {"number": 9}, "review": item},
+    }[kind]
+
+
+CURRENT_PATHS = {
+    "issues": "issues/5",
+    "pull_request": "pulls/9",
+    "issue_comment": "issues/comments/40",
+    "pull_request_review_comment": "pulls/comments/40",
+    "pull_request_review": "pulls/9/reviews/40",
+}
+
+
+@pytest.mark.parametrize("kind", CURRENT_PATHS)
+def test_content_checks_the_current_text_not_the_event_snapshot(kind):
+    # 後から承認・再実行した回のイベントは昔の写し。今の題と本文で決める
+    for old, now, rc in (("きれいな本文", FAKE_MAIL, 1), (FAKE_MAIL, "直した本文", 0)):
+        gh = FakeGitHub()
+        current = {"title": "題", "body": now}
+        assert check(kind, content_event(kind, old), gh, current=current) == rc
+        assert ("GET", f"/repos/{REPO}/{CURRENT_PATHS[kind]}", None) in gh.calls
+
+
+@pytest.mark.parametrize("kind", CURRENT_PATHS)
+def test_content_is_red_when_the_current_text_cannot_be_read(kind):
+    gh = FakeGitHub(gone=403)
+    assert check(kind, content_event(kind, "きれいな本文"), gh) == 1
+    assert gh.writes() == []
+
+
+@pytest.mark.parametrize("kind", CURRENT_PATHS)
+def test_content_passes_deleted_items_but_not_a_missing_pr(kind):
+    for status in (404, 410):
+        gh = FakeGitHub(gone=status)
+        rc = check(kind, content_event(kind, FAKE_MAIL), gh)
+        assert rc == (1 if kind == "pull_request" else 0)
+        assert gh.writes() == []
 
 
 def test_content_ignores_other_events():
-    assert cli.run_content("push", {}, FakeGitHub(), {}) == 0
+    assert check("push", {}, FakeGitHub()) == 0
 
 
 # ---- 担当者とラベル ----
@@ -372,6 +432,7 @@ def test_main_reads_event_file(tmp_path):
     path.write_text(json.dumps(issue_event("### 背景\na")), encoding="utf-8")
     env = {"GITHUB_EVENT_PATH": str(path), "GITHUB_EVENT_NAME": "issues", "GITHUB_REPOSITORY": REPO}
     gh = FakeGitHub()
+    gh.current = issue_event("### 背景\na")["issue"]
     assert cli.main(["content"], env=env, client=gh) == 0
     assert cli.main([], env=env, client=gh) == 2
     assert cli.main(["unknown"], env=env, client=gh) == 2
@@ -526,7 +587,7 @@ def test_workflow_triggers_cover_the_issue_scope():
 
 
 def test_pull_request_event_reaches_content_check_and_triage():
-    assert cli.run_content("pull_request", pr_event(FAKE_MAIL), FakeGitHub(), {}) == 1
+    assert check("pull_request", pr_event(FAKE_MAIL), FakeGitHub()) == 1
     gh = FakeGitHub(files=[{"filename": "a.md"}])
     assert cli.run_triage("pull_request", pr_event("", ref="fix/bug"), gh, {}) == 0
     assert [path for _method, path, _body in gh.writes()] == [

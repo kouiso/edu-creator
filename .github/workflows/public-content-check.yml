@@ -38,7 +38,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      # 本文はイベントの JSON から読む。式展開で run に埋め込まない（埋め込むと書いた人の文字列がそのまま実行される）
+      # 番号や ID はイベントの JSON から、本文は API から読む。式展開で run に埋め込まない（埋め込むと書いた人の文字列がそのまま実行される）
       - name: Scan body
         env:
           GITHUB_TOKEN: ${{ github.token }}

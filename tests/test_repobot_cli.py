@@ -217,7 +217,7 @@ def test_content_checks_ai_agent_bots_and_human_edits_of_bot_bodies():
 
 
 def test_content_checks_human_edits_of_github_actions_pr_bodies():
-    # Renovate の PR は作者が github-actions[bot]。人の書き換えだけ見る
+    # Renovate の PR は作者が github-actions[bot]。本人以外の書き換えだけ見る
     own = pr_event(FAKE_MAIL, login="github-actions[bot]")
     own["sender"] = BOT
     gh = FakeGitHub()
@@ -231,6 +231,12 @@ def test_content_checks_human_edits_of_github_actions_pr_bodies():
         assert gh.calls == []
     edited = pr_event(FAKE_MAIL, action="edited", login="github-actions[bot]")
     edited["sender"] = {"login": "alice", "type": "User"}
+    assert cli.run_content("pull_request", edited, FakeGitHub(), {}) == 1
+    edited["sender"] = {"login": "claude[bot]", "type": "Bot"}
+    assert cli.run_content("pull_request", edited, FakeGitHub(), {}) == 1
+    edited["sender"] = BOT
+    assert cli.run_content("pull_request", edited, FakeGitHub(), {}) == 0
+    del edited["sender"]
     assert cli.run_content("pull_request", edited, FakeGitHub(), {}) == 1
 
 

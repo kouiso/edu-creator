@@ -197,11 +197,10 @@ def test_outsider_comment_with_marker_is_never_edited():
     assert (method, path) == ("POST", f"/repos/{REPO}/issues/5/comments")
 
 
-@pytest.mark.parametrize("bot", ["dependabot[bot]", "renovate[bot]"])
-def test_content_skips_only_dependency_bot_written_bodies(bot):
+def test_content_skips_only_dependabot_written_bodies():
     gh = FakeGitHub()
-    dep = pr_event(f"release notes by {FAKE_MAIL}", login=bot)
-    dep["sender"] = {"login": bot, "type": "Bot"}
+    dep = pr_event(f"release notes by {FAKE_MAIL}", login="dependabot[bot]")
+    dep["sender"] = {"login": "dependabot[bot]", "type": "Bot"}
     assert cli.run_content("pull_request_target", dep, gh, {}) == 0
     assert gh.calls == []
     assert cli.run_content("pull_request_target", pr_event(FAKE_MAIL), gh, {}) == 1
@@ -521,12 +520,16 @@ def test_renovate_config_matches_the_issue():
     # 公開から3日たっていない版は待つ。同時に開く PR は2本まで
     assert cfg["minimumReleaseAge"] == "3 days"
     assert cfg["prConcurrentLimit"] == 2
-    # 脆弱性の修正は月1回の枠の外で即時に出る。旧 Dependabot の運用（手動でマージ）を守るため自動マージしない
-    assert cfg["vulnerabilityAlerts"] == {"automerge": False}
-    # 軽い更新（minor・patch）だけを1本にまとめて自動マージする。major は別の PR で手動
-    assert cfg["packageRules"] == [
-        {"matchUpdateTypes": ["minor", "patch"], "groupName": "minor-patch", "automerge": True}
-    ]
+    # 軽い更新（minor・patch）は1本にまとめる。自動マージはしない
+    assert cfg["packageRules"] == [{"matchUpdateTypes": ["minor", "patch"], "groupName": "minor-patch"}]
+    assert "automerge" not in json.dumps(cfg)
+
+
+def test_renovate_runs_with_the_workflow_token():
+    job = load("renovate.yml")["jobs"]["renovate"]
+    step = job["steps"][-1]
+    assert step["with"] == {"token": "${{ github.token }}"}
+    assert step["env"]["RENOVATE_REQUIRE_CONFIG"] == "required"
 
 
 # ---- 本物の HTTP クライアント（手元の偽サーバに向ける） ----

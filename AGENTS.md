@@ -34,7 +34,7 @@ scripts/setup-hooks.sh     # clone 後に最初の 1 回。hook を登録する
 ## レビュー
 
 - ドメインのレビュー規則は `REVIEW.md` が唯一の正本（CodeRabbit も同じファイルを読む）。
-- **bot のレビューの扱い**: Devin Review は起こさず、待たず、マージの条件にしない。マージの前に、今の head への「判定: must 0件」が、作った AI とは別のレビュー役から出ていて、反証役の異議が残っていない事が要る。判定は COMMENT でもよい。Approve は付けられる時に付け、無くても止めない。検査など、ほかの条件は変えない。「反証役: 済み」の行が無い判定は数えない。すでに付いている Devin Review と CodeRabbit の指摘は、重さを問わず全部に、直した commit か直さない理由を返信し、解決してからマージする。
+- **bot のレビューの扱い**: 公開リポジトリなので、Devin Review を `devinreview.com`（PR の URL の `github.com` を替える）で使ってよい。サインインせずに開き、今の head の解析結果があれば読む。無ければ、サインインして解析を始めず、待たず、下の条件だけで進める。`/devin review` のコメントは無料か確かめていないので付けない。解析結果を読んだ時は、見た head の短い SHA と指摘の件数を PR にコメントで残す。画面の指摘が GitHub に載っていない時も、全部に、直した commit か直さない理由を同じように残す。マージの前に、今の head への「判定: must 0件」が、作った AI とは別のレビュー役から出ていて、反証役の異議が残っていない事が要る。判定は COMMENT でもよい。Approve は付けられる時に付け、無くても止めない。検査など、ほかの条件は変えない。「反証役: 済み」の行が無い判定は数えない。すでに付いている Devin Review と CodeRabbit の指摘は、重さを問わず全部に、直した commit か直さない理由を返信し、解決してからマージする。
 - 例外は、Dependabot の minor・patch をまとめた PR（`dependabot/uv/minor-patch-*`）を `.github/workflows/dependabot-auto-merge.yml` が自動でマージする時だけで、上の判定は要らない。workflow は CI の通った同じ commit だけをマージする。Dependabot 以外の commit が足された PR と、手でマージする時は、例外にしない。major と安全性の更新も例外にしない。
 - Codex の敵対レビューは使わない。
 

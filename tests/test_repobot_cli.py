@@ -499,12 +499,13 @@ def test_workflow_triggers_cover_the_issue_scope():
     assert set(on("public-content-check.yml")) == {
         "issues",
         "issue_comment",
-        "pull_request_target",
+        "pull_request",
         "pull_request_review_comment",
         "pull_request_review",
     }
     # push（synchronize）では動かさない。人が外したラベルを付け直さないため
-    assert set(on("pr-triage.yml")["pull_request_target"]["types"]) == {"opened", "reopened"}
+    assert set(on("pr-triage.yml")["pull_request"]["types"]) == {"opened", "reopened"}
+    assert "head.repo.full_name" in load("pr-triage.yml")["jobs"]["triage"]["if"]
     group = load("public-content-check.yml")["concurrency"]["group"]
     assert "github.event.comment.id" in group and "github.event.review.id" in group
 

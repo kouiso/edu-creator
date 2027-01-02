@@ -3,7 +3,7 @@ name: PR triage
 # PR を開いた（開き直した）人を担当者にし、ブランチ名と変更したファイルの場所でラベルを足す。
 # ボットの PR には担当者を付けない。担当者付けに失敗してもラベル付けは続ける。既にあるラベルは消さない。
 on:
-  pull_request_target:
+  pull_request:
     # push のたびには動かさない（人が外したラベルを付け直さないため）
     types: [opened, reopened]
 
@@ -14,6 +14,8 @@ permissions:
 
 jobs:
   triage:
+    # fork の PR は token が読み取り専用で、担当者もラベルも付けられないので飛ばす
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

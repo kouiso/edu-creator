@@ -8,7 +8,7 @@ on:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened]
   pull_request_review_comment:
     types: [created, edited]
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # 既定ブランチを明示する（pull_request_review_comment の既定は PR 側のコードになるため）
+      # 既定ブランチを明示する（pull_request 系のイベントの既定は PR 側のコードになるため）
       - name: Checkout default branch
         uses: actions/checkout@v4
         with:
